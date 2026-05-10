@@ -1,0 +1,57 @@
+name: savet
+description: App oficial de la Hermandad de Veteranos Pensionados FF.AA. y P.N. de la República Dominicana.
+publish_to: 'none'
+version: 1.0.0+1
+ 
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+ 
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+ 
+  geolocator: ^14.0.2
+  permission_handler: ^11.3.1
+  # ── Estado global ─────────────────────────────────────────────
+  flutter_riverpod: ^2.5.1        # Manejo de estado
+ 
+  # ── Networking ────────────────────────────────────────────────
+  http: ^1.2.1                    # Llamadas HTTP al backend
+ 
+  # ── Almacenamiento seguro ─────────────────────────────────────
+  flutter_secure_storage: ^9.2.2  # Guarda el JWT cifrado
+ 
+  # ── UI del carnet digital ─────────────────────────────────────
+  qr_flutter: ^4.1.0              # Código QR real
+  image_picker: ^1.1.2            # Foto de perfil
+ 
+  # ── Contacto y ayuda ─────────────────────────────────────────
+  url_launcher: ^6.3.0            # Teléfono, email, WhatsApp, Maps
+ 
+  # ── Documentos de pagos (Fase 2) ─────────────────────────────
+  pdf: ^3.11.1
+  path_provider: ^2.1.4
+  open_file: ^3.3.2
+  action_slider: ^0.7.0
+  slide_to_act: ^2.0.2
+ 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+ 
+flutter:
+  uses-material-design: true
+ 
+  # Add your app assets here when ready:
+  assets:
+    - assets/logo_hermandad.png
+    - assets/logo_savt.png
+    - assets/savet_logo.png
+    - assets/savet_solo.png
+    - assets/tele_logo.png
+    - assets/museo.jpeg
+    - assets/bk_app.png
+    - assets/savet_title.png

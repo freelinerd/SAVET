@@ -1,0 +1,43 @@
+/**
+ * Crea las tablas App_* en la base de datos.
+ * NUNCA modifica las tablas existentes de la Hermandad.
+ *
+ * Uso: node src/utils/syncTables.js
+ */
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
+const { sequelize, connectDB } = require('../config/database');
+
+// Registrar todos los modelos
+require('../models/AppAuth');
+require('../models/AdminUser');   // ← nuevo
+require('../models/Category');
+require('../models/Request');
+require('../models/RequestHistory');
+
+async function syncTables() {
+  await connectDB();
+  console.log('\nVerificando tablas App_*...\n');
+
+  await sequelize.sync({ alter: false, force: false });
+
+  const IS_DEV = process.env.DEV_MODE === 'true';
+  const tableQuery = IS_DEV
+    ? `SELECT table_name AS "TABLE_NAME" FROM information_schema.tables
+       WHERE table_name LIKE 'App_%' AND table_schema = 'public'
+       ORDER BY table_name`
+    : `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+       WHERE TABLE_NAME LIKE 'App_%' ORDER BY TABLE_NAME`;
+
+  const [results] = await sequelize.query(tableQuery);
+
+  console.log('✅  Tablas App_* creadas/verificadas:');
+  results.forEach(r => console.log(`    - ${r.TABLE_NAME || r.table_name}`));
+  console.log('\n✅  Las tablas de la Hermandad no fueron modificadas.\n');
+  console.log('Próximo paso: npm run seed\n');
+  process.exit(0);
+}
+
+syncTables().catch(err => {
+  console.error('❌  Error:', err.message);
+  process.exit(1);
+});

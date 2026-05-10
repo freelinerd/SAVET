@@ -1,0 +1,103 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/datasources/auth_datasource.dart';
+import '../../data/models/user_model.dart';
+import '../../core/services/api_client.dart';
+import '../../core/services/token_storage.dart';
+
+enum AuthStatus { unknown, authenticated, unauthenticated }
+
+class AuthState {
+  final AuthStatus status;
+  final UserModel? user;
+  final bool isLoading;
+  final String? error;
+
+  const AuthState({
+    this.status    = AuthStatus.unknown,
+    this.user,
+    this.isLoading = false,
+    this.error,
+  });
+
+  AuthState copyWith({
+    AuthStatus? status,
+    UserModel?  user,
+    bool?       isLoading,
+    String?     error,
+  }) => AuthState(
+    status:    status    ?? this.status,
+    user:      user      ?? this.user,
+    isLoading: isLoading ?? this.isLoading,
+    error:     error,
+  );
+}
+
+class AuthNotifier extends StateNotifier<AuthState> {
+  final _ds      = AuthDataSource();
+  final _storage = TokenStorage.instance;
+
+  AuthNotifier() : super(const AuthState()) {
+    _checkExistingSession();
+  }
+
+  /// Al arrancar la app, verifica si hay sesión activa guardada.
+  Future<void> _checkExistingSession() async {
+    final hasToken = await _storage.hasToken;
+    if (!hasToken) {
+      state = state.copyWith(status: AuthStatus.unauthenticated);
+      return;
+    }
+    try {
+      // Verifica con el backend que el token sigue siendo válido
+      final user = await _ds.getMe();
+      state = state.copyWith(status: AuthStatus.authenticated, user: user);
+    } catch (_) {
+      // Token expirado o inválido — limpiar y pedir login
+      await _storage.clear();
+      state = state.copyWith(status: AuthStatus.unauthenticated);
+    }
+  }
+
+  /// Login con cédula y PIN.
+  Future<void> login(String cedula, String pin) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final user = await _ds.login(cedula, pin);
+      state = state.copyWith(
+        status:    AuthStatus.authenticated,
+        user:      user,
+        isLoading: false,
+      );
+    } on ApiException catch (e) {
+      state = state.copyWith(isLoading: false, error: e.userMessage);
+    } catch (_) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'No se pudo conectar. Verifique su red e intente de nuevo.',
+      );
+    }
+  }
+
+  /// Logout completo:
+  /// 1. Borra el JWT del almacenamiento seguro del dispositivo
+  /// 2. Resetea el estado de la app a unauthenticated
+  /// 3. AuthGate en main.dart redirige automáticamente al LoginScreen
+  ///
+  /// El usuario DEBE hacer login de nuevo — no hay forma de saltarse este paso.
+  Future<void> logout() async {
+    // Primero borrar el token del dispositivo
+    await _ds.logout();
+    // Luego resetear todo el estado — AuthGate redirige al login
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+}
+
+// Provider global de autenticación
+final authProvider = StateNotifierProvider<AuthNotifier, AuthState>(
+  (_) => AuthNotifier(),
+);
+
+// Acceso directo al usuario actual desde cualquier widget
+final currentUserProvider = Provider<UserModel?>(
+  (ref) => ref.watch(authProvider).user,
+);
