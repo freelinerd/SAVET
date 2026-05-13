@@ -48,7 +48,6 @@ flutter:
   # Add your app assets here when ready:
   assets:
     - assets/logo_hermandad.png
-    - assets/logo_savt.png
     - assets/savet_logo.png
     - assets/savet_solo.png
     - assets/tele_logo.png

@@ -9,6 +9,7 @@ const { sequelize, connectDB } = require('../config/database');
 
 // Registrar todos los modelos
 require('../models/AppAuth');
+require('../models/User');
 require('../models/AdminUser');   // ← nuevo
 require('../models/Category');
 require('../models/Request');

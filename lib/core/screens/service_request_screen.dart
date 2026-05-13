@@ -47,17 +47,15 @@ class _ServiceRequestScreenState extends ConsumerState<ServiceRequestScreen> {
   };
 
   IconData _iconFromName(String? name) {
-    switch (name) {
-      case 'medical_services':  return Icons.medical_services;
-      case 'mood':              return Icons.mood;
-      case 'health_and_safety': return Icons.health_and_safety;
-      case 'gavel':             return Icons.gavel;
-      case 'folder_shared':     return Icons.folder_shared;
-      case 'account_balance':   return Icons.account_balance;
-      case 'badge':             return Icons.badge;
-      default:                  return Icons.more_horiz;
-    }
+  switch (name) {
+    case 'medical_services':  return Icons.medical_services; // Coincide con 'Salud y medicinas'
+    case 'health_and_safety': return Icons.health_and_safety; // Coincide con 'Atención a discapacitados'
+    case 'gavel':             return Icons.gavel;             // Coincide con 'Asistencia Jurídica'
+    case 'account_balance':   return Icons.account_balance;   // Coincide con 'Apoyo económico'
+    case 'mood':              return Icons.mood;              // Coincide con 'Bienestar y calidad de vida'
+    default:                  return Icons.more_horiz;
   }
+}
 
   Color _colorForIndex(int i) {
     const colors = [

@@ -11,14 +11,11 @@ const { strip, format } = require('./cedula');
 const IS_DEV = process.env.DEV_MODE === 'true';
 
 const CATEGORIES = [
-  { nombre: 'Médico',         icono: 'medical_services',  departamento: 'Médico y Salud',     orden: 1 },
-  { nombre: 'Dental',         icono: 'mood',              departamento: 'Médico y Salud',     orden: 2 },
-  { nombre: 'Seguro SENASA',  icono: 'health_and_safety', departamento: 'Médico y Salud',     orden: 3 },
-  { nombre: 'Legal',          icono: 'gavel',             departamento: 'Legal y Asesoría',   orden: 4 },
-  { nombre: 'Administrativo', icono: 'folder_shared',     departamento: 'Administrativo',     orden: 5 },
-  { nombre: 'Préstamo',       icono: 'account_balance',   departamento: 'Beneficios y Pagos', orden: 6 },
-  { nombre: 'Carnet',         icono: 'badge',             departamento: 'Administrativo',     orden: 7 },
-  { nombre: 'Otro',           icono: 'more_horiz',        departamento: 'Soporte General',    orden: 8 },
+  { nombre: 'Salud y medicinas',          icono: 'medical_services',  departamento: 'Médico y Salud',     orden: 1 },
+  { nombre: 'Atención a discapacitados',  icono: 'health_and_safety', departamento: 'Médico y Salud',     orden: 2 },
+  { nombre: 'Asistencia Jurídica',        icono: 'gavel',             departamento: 'Legal y Asesoría',   orden: 3 },
+  { nombre: 'Apoyo económico',            icono: 'account_balance',   departamento: 'Beneficios y Pagos', orden: 4 },
+  { nombre: 'Bienestar y calidad de vida',icono: 'mood',              departamento: 'Soporte General',    orden: 5 },
 ];
 
 const TEST_MIEMBROS = [
