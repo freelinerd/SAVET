@@ -4,7 +4,7 @@ import 'package:action_slider/action_slider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/services.dart'; // Para la vibración
 import '/core/constants/app_colors.dart';
-// Asegúrate de importar el nuevo widget
+import '/core/services/api_client.dart';
 import 'alert_success_widget.dart'; 
 
 class EmergencyDialog extends StatefulWidget {
@@ -85,39 +85,36 @@ class _EmergencyDialogState extends State<EmergencyDialog> {
             loadingIcon: const CircularProgressIndicator(color: Colors.white),
             successIcon: const Icon(Icons.check, color: Colors.white),
             action: (controller) async {
-              controller.loading();
-              try {
-                // Captura de ubicación real
-                Position position = await Geolocator.getCurrentPosition(
-                  desiredAccuracy: LocationAccuracy.high,
-                );
+  controller.loading();
+  try {
+    // 1. Obtener ubicación real
+    Position position = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high,
+    );
 
-                // --- INTEGRACIÓN: Envío real a API de Hermandad ---
-                // await ref.read(emergencyProvider.notifier).sendAlert(position);
-                debugPrint('Alerta enviada: ${position.latitude}, ${position.longitude}');
-                
-                // 1. Feedback Táctil (Vibración)
-                HapticFeedback.heavyImpact(); // Vibración fuerte y satisfactoria
-                
-                controller.success();
-                await Future.delayed(const Duration(milliseconds: 500));
-                
-                // 2. Feedback Visual: Cambiamos al Widget de Éxito
-                if (mounted) {
-                  setState(() => _alertaEnviada = true);
-                }
-                
-                // 3. Feedback Automático: Cierre tras 3.5 segundos
-                await Future.delayed(const Duration(milliseconds: 3500));
-                if (mounted && context.mounted) {
-                  Navigator.pop(context);
-                }
+    // 2. ENVIAR AL BACKEND (Esta es la pieza que faltaba)
+    await ApiClient.instance.post('/emergencias', {
+      'latitud': position.latitude,
+      'longitud': position.longitude,
+    });
 
-              } catch (e) {
-                controller.reset();
-                debugPrint('Error de emergencia: $e');
-              }
-            },
+    // 3. Feedback y éxito
+    HapticFeedback.heavyImpact(); 
+    controller.success();
+    await Future.delayed(const Duration(milliseconds: 1000));
+    
+    if (mounted) setState(() => _alertaEnviada = true);
+    
+    await Future.delayed(const Duration(milliseconds: 3500));
+    if (mounted) Navigator.pop(context);
+
+  } catch (e) {
+    controller.reset();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Error al enviar SOS: $e'))
+    );
+  }
+},
             child: const Text(
               '     Deslizar y pedir ayuda',
               style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0B2C6E)),

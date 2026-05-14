@@ -926,6 +926,14 @@
         <div class="nav-item" onclick="goTo('admins')" id="nav-admins" style="display:none">
           <span class="nav-icon">👤</span> Admins HVP
         </div>
+        <div class="nav-item" onclick="goTo('emergencias')">
+          <span class="nav-icon">🚨</span> Emergencias
+          <span class="badge-count" id="emer-count" style="background:var(--red)">0</span>
+        </div>
+        <div class="nav-item" onclick="goTo('telemedicina')">
+          <span class="nav-icon">🩺</span> Telemedicina
+          <span class="badge-count" id="tele-count">0</span>
+        </div>
       </nav>
       <div class="sidebar-footer">
         <button class="logout-btn" onclick="doLogout()">
@@ -1202,8 +1210,86 @@
           </div>
         </div>
 
+        <!-- ── EMERGENCIAS ── -->
+        <div id="page-emergencias" class="page">
+          <div class="page-header">
+            <div class="page-title">Alertas de Emergencia</div>
+            <div class="page-sub">Historial de activaciones del botón SOS</div>
+          </div>
+          <div class="table-card">
+            <div class="table-toolbar">
+              <h3>Alertas SOS</h3>
+              <select class="filter" id="emer-filter" onchange="loadEmergencias()">
+                <option value="">Todas</option>
+                <option value="activa">Activas</option>
+                <option value="en_atencion">En atención</option>
+                <option value="resuelta">Resueltas</option>
+                <option value="falsa_alarma">Falsa alarma</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" onclick="loadEmergencias()">↻</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Miembro</th>
+                  <th>Teléfono</th>
+                  <th>Ubicación</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="emer-tbody">
+                <tr>
+                  <td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── TELEMEDICINA ── -->
+        <div id="page-telemedicina" class="page">
+          <div class="page-header">
+            <div class="page-title">Solicitudes de Telemedicina</div>
+            <div class="page-sub">Gestión de citas y consultas médicas</div>
+          </div>
+          <div class="table-card">
+            <div class="table-toolbar">
+              <h3>Consultas médicas</h3>
+              <select class="filter" id="tele-filter" onchange="loadTelemedicina()">
+                <option value="">Todas</option>
+                <option value="pendiente">Pendientes</option>
+                <option value="confirmada">Confirmadas</option>
+                <option value="completada">Completadas</option>
+                <option value="cancelada">Canceladas</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" onclick="loadTelemedicina()">↻</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Miembro</th>
+                  <th>Tipo</th>
+                  <th>Fecha deseada</th>
+                  <th>Descripción</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tele-tbody">
+                <tr>
+                  <td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div><!-- /content -->
-    </div><!-- /main -->
+  </div><!-- /main -->
   </div><!-- /app -->
 
   <!-- ── MODAL: Detalle de solicitud ── -->
@@ -1370,6 +1456,8 @@
       loadUsers();
       loadRegistros();
       loadCategories();
+      loadEmergencias();
+      loadTelemedicina();
 
       // ¡Arrancamos el temporizador de inactividad!
       resetInactivityTimer();
@@ -1402,7 +1490,16 @@
 
     // NAVIGATION
     // ─────────────────────────────────────────────────────────────────
-    const pageTitles = { dashboard: 'Dashboard', requests: 'Solicitudes', users: 'Usuarios', categories: 'Categorías', registros: 'Solicitudes de Registro', };
+    const pageTitles = {
+      dashboard: 'Dashboard',
+      requests: 'Solicitudes',
+      users: 'Usuarios',
+      categories: 'Categorías',
+      registros: 'Solicitudes de Registro',
+      admins: 'Administradores HVP',
+      emergencias: 'Emergencias SOS',
+      telemedicina: 'Telemedicina'
+    };
 
     function goTo(page) {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -1612,7 +1709,7 @@
     // ─────────────────────────────────────────────────────────────────
     async function loadUsers() {
       try {
-        const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/admin/users');
+        const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/Admin/users');
         if (res.ok) allUsers = res.data.users;
         else allUsers = MOCK_USERS;
       } catch { allUsers = MOCK_USERS; }
@@ -1770,7 +1867,9 @@
       return `<span class="pill ${estado}">${labels[estado] || estado}</span>`;
     }
     function pilLabel(e) { return { pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado' }[e] || e; }
-    function fmtDate(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('es-DO', { day: '2-digit', month: 'short', year: 'numeric' }); }
+    function fmtDate(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('es-DO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit',   // Agrega la hora
+    minute: '2-digit', // Agrega los minutos
+    hour12: true }); }
 
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
@@ -1791,6 +1890,127 @@
       currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin' };
       enterApp();
     }
+    
+    // ================================================================
+// EMERGENCIAS
+// ================================================================
+async function loadEmergencias() {
+  const estado = document.getElementById('emer-filter')?.value || '';
+  try {
+    const res = await apiFetch(`/emergencias${estado ? '?estado='+estado : ''}`);
+    if (res.ok) renderEmergencias(res.data.alertas || []);
+    else renderEmergencias([]);
+  } catch { renderEmergencias([]); }
+}
+
+function renderEmergencias(data) {
+  const tbody = document.getElementById('emer-tbody');
+  const activas = data.filter(e => e.estado === 'activa').length;
+  document.getElementById('emer-count').textContent = activas || '';
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay alertas</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(e => `
+    <tr style="${e.estado==='activa'?'background:var(--red-l)':''}">
+      <td style="font-family:monospace;color:var(--g400)">#${String(e.id).padStart(4,'0')}</td>
+      <td><div class="td-name">${e.nombre}</div><div class="td-sub">${e.cedula}</div></td>
+      <td style="font-size:13px">${e.telefono||'—'}</td>
+      <td>
+        ${e.latitud && e.latitud !== 0 
+          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">📍 Ver en mapa</a>`
+          : `<span style="color:var(--g400);font-size:12px">Sin GPS</span>`}
+      </td>
+      <td style="font-size:12px;color:var(--g600)">${fmtDate(e.creadaEn)}</td>
+      <td>${pillHTML(e.estado)}</td>
+      <td>
+        ${e.estado !== 'resuelta' && e.estado !== 'falsa_alarma' ? `
+          <select onchange="resolverEmergencia(${e.id}, this.value)" 
+            style="padding:4px 8px;border:1px solid var(--g200);border-radius:6px;font-size:12px;cursor:pointer">
+            <option value="">Actualizar...</option>
+            <option value="en_atencion">En atención</option>
+            <option value="resuelta">Resuelta</option>
+            <option value="falsa_alarma">Falsa alarma</option>
+          </select>` : 
+          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor||'—'}</span>`}
+      </td>
+    </tr>`).join('');
+}
+
+async function resolverEmergencia(id, estado) {
+  if (!estado) return;
+  const notas = estado === 'resuelta' 
+    ? prompt('Notas de resolución (opcional):') 
+    : '';
+  try {
+    const res = await apiFetch(`/emergencias/${id}/resolver`, 'PUT', { estado, notas: notas||'' });
+    if (res.ok) { await loadEmergencias(); showToast(`Alerta actualizada: ${estado}`); }
+    else showToast(res.message || 'Error');
+  } catch { showToast('Error de conexión'); }
+}
+
+// ================================================================
+// TELEMEDICINA
+// ================================================================
+async function loadTelemedicina() {
+  const estado = document.getElementById('tele-filter')?.value || '';
+  try {
+    const res = await apiFetch(`/telemedicina/admin${estado ? '?estado='+estado : ''}`);
+    if (res.ok) renderTelemedicina(res.data.consultas || []);
+    else renderTelemedicina([]);
+  } catch { renderTelemedicina([]); }
+}
+
+function renderTelemedicina(data) {
+  const tbody = document.getElementById('tele-tbody');
+  const pendientes = data.filter(t => t.estado === 'pendiente').length;
+  document.getElementById('tele-count').textContent = pendientes || '';
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay consultas</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = data.map(t => `
+    <tr>
+      <td style="font-family:monospace;color:var(--g400)">#${String(t.id).padStart(4,'0')}</td>
+      <td><div class="td-name">${t.nombre}</div><div class="td-sub">${t.cedula}</div></td>
+      <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${t.tipoConsulta||t.tipo_consulta}</span></td>
+      <td style="font-size:13px">${t.fechaDeseada||t.fecha_deseada||'—'}</td>
+      <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.descripcion}">${t.descripcion}</td>
+      <td>${pillHTML(t.estado)}</td>
+      <td>
+        ${t.estado === 'pendiente' ? `
+          <button class="btn btn-primary btn-sm" onclick="confirmarConsulta(${t.id})">Confirmar</button>
+          <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
+        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado||t.medico_asignado||'—'}</span>`}
+      </td>
+    </tr>`).join('');
+}
+
+async function confirmarConsulta(id) {
+  const medico = prompt('Médico o especialista asignado:');
+  if (!medico) return;
+  const hora   = prompt('Hora confirmada (ej: 10:30 AM):');
+  const link   = prompt('Link de videollamada (opcional, dejar vacío si no aplica):');
+  try {
+    const res = await apiFetch(`/telemedicina/${id}`, 'PUT', {
+      estado: 'confirmada',
+      medicoAsignado: medico,
+      horaConfirmada: hora || null,
+      linkConsulta:   link || null,
+    });
+    if (res.ok) { await loadTelemedicina(); showToast('Consulta confirmada'); }
+    else showToast(res.message || 'Error');
+  } catch { showToast('Error de conexión'); }
+}
+
+async function cancelarConsulta(id) {
+  if (!confirm('¿Cancelar esta solicitud?')) return;
+  try {
+    const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'cancelada' });
+    if (res.ok) { await loadTelemedicina(); showToast('Consulta cancelada'); }
+    else showToast(res.message || 'Error');
+  } catch { showToast('Error de conexión'); }
+}
 
     // Cerrar modal al hacer click fuera
     document.querySelectorAll('.overlay').forEach(o => {
@@ -1833,7 +2053,7 @@
     async function loadRegistros() {
       const estado = document.getElementById('reg-filter')?.value || 'pendiente';
       try {
-        const res = await apiFetchAdmin(`/registro/admin/pendientes?estado=${estado}`);
+        const res = await apiFetch(`/registro/admin/pendientes?estado=${estado}`);
         if (res.ok) renderRegistros(res.data.solicitudes || []);
         else renderRegistros([]);
       } catch { renderRegistros([]); }
@@ -1867,7 +2087,7 @@
     async function aprobarRegistro(id, nombre) {
       if (!confirm(`¿Aprobar el registro de ${nombre}?`)) return;
       try {
-        const res = await apiFetchAdmin(`/registro/admin/${id}/aprobar`, 'POST', {});
+        const res = await apiFetch(`/registro/admin/${id}/aprobar`, 'POST', {});
         if (res.ok) { await loadRegistros(); showToast(`✅ ${res.message}`); }
         else showToast(res.message || 'Error al aprobar');
       } catch { showToast('Error de conexión'); }
@@ -1877,7 +2097,7 @@
       const motivo = prompt('Motivo del rechazo (será visible para el miembro):');
       if (!motivo) return;
       try {
-        const res = await apiFetchAdmin(`/registro/admin/${id}/rechazar`, 'POST', { motivo });
+        const res = await apiFetch(`/registro/admin/${id}/rechazar`, 'POST', { motivo });
         if (res.ok) { await loadRegistros(); showToast('Solicitud rechazada'); }
         else showToast(res.message || 'Error');
       } catch { showToast('Error de conexión'); }

@@ -97,7 +97,7 @@ class HomeScreen extends ConsumerWidget {
                 MaterialPageRoute(
                     builder: (_) => const TelemedicineFormScreen()))),
         _ActionCard(
-            title: 'Consultar estados',
+            title: 'Consulta estados',
             subtitle: 'Ver estados y descargar volantes',
             icon: Icons.savings_outlined,
             iconColor: AppColors.warning,

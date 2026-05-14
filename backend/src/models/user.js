@@ -1,59 +1,72 @@
-const mongoose = require('mongoose');
-const bcrypt   = require('bcryptjs');
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../config/database');
+const bcrypt = require('bcryptjs');
 
-const userSchema = new mongoose.Schema({
-  // ── Identidad ─────────────────────────────────────────────────
+const User = sequelize.define('App_User', {
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    primaryKey: true,
+  },
   cedula: {
-    type: String, required: true, unique: true, trim: true,
-    match: [/^\d{3}-\d{7}-\d$/, 'Formato de cédula inválido (000-0000000-0)'],
+    type: DataTypes.STRING(15),
+    allowNull: false,
+    unique: true,
+    validate: {
+      is: /^\d{3}-\d{7}-\d$/ // Validación del formato dominicano
+    }
   },
   pin: {
-    type: String, required: true, minlength: 4, select: false,
+    type: DataTypes.STRING,
+    allowNull: false,
   },
-  nombre:    { type: String, required: true, trim: true },
-  apellido:  { type: String, required: true, trim: true },
-  telefono:  { type: String, trim: true },
-  email:     { type: String, lowercase: true, trim: true },
-  fotoUrl:   { type: String, default: null },
-
-  // ── Datos militares / policiales ──────────────────────────────
-  rango:             { type: String, trim: true },
-  institucionOrigen: { type: String, trim: true }, // Ejército, Armada, Fuerza Aérea, PN
-  institucionActual: { type: String, trim: true },
-  noAfiliado:        { type: String, unique: true, sparse: true },
-  condicion:         { type: String, enum: ['Pensionado', 'Viuda', 'Dependiente', 'Activo'], default: 'Pensionado' },
-  vencimientoCarnet: { type: Date },
-
-  // ── Sistema ───────────────────────────────────────────────────
+  nombre:    { type: DataTypes.STRING, allowNull: false },
+  apellido:  { type: DataTypes.STRING, allowNull: false },
+  telefono:  { type: DataTypes.STRING(20) },
+  email:     { type: DataTypes.STRING, validate: { isEmail: true } },
+  fotoUrl:   { type: DataTypes.STRING(500) },
+  
+  // Datos Militares / Policiales
+  rango:             { type: DataTypes.STRING(100) },
+  institucionOrigen: { type: DataTypes.STRING(100) },
+  institucionActual: { type: DataTypes.STRING(100) },
+  noAfiliado:        { type: DataTypes.STRING(50), unique: true },
+  condicion: {
+    type: DataTypes.ENUM('Pensionado', 'Viuda', 'Dependiente', 'Activo'),
+    defaultValue: 'Pensionado'
+  },
+  
+  // Sistema y Roles
   rol: {
-    type: String,
-    enum: ['member', 'admin', 'superadmin'],
-    default: 'member',
+    type: DataTypes.ENUM('member', 'admin', 'superadmin'),
+    defaultValue: 'member'
   },
-  activo:    { type: Boolean, default: true },
-  lastLogin: { type: Date },
-
-  // ── Info bancaria (solo últimos 4 dígitos + banco) ─────────────
-  cuentaBanco:  { type: String },
-  cuentaFinal4: { type: String, maxlength: 4 },
-
-}, { timestamps: true });
-
-// ── Hash del PIN antes de guardar ─────────────────────────────────
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('pin')) return next();
-  this.pin = await bcrypt.hash(this.pin, 12);
-  next();
+  activo: { type: DataTypes.BOOLEAN, defaultValue: true },
+  
+  // Info Bancaria
+  cuentaBanco:  { type: DataTypes.STRING(100) },
+  cuentaFinal4: { type: DataTypes.STRING(4) },
+  
+}, {
+  tableName: 'App_Users',
+  hooks: {
+    // Hash del PIN antes de guardar
+    beforeCreate: async (user) => {
+      if (user.pin) {
+        user.pin = await bcrypt.hash(user.pin, 12);
+      }
+    },
+    beforeUpdate: async (user) => {
+      if (user.changed('pin')) {
+        user.pin = await bcrypt.hash(user.pin, 12);
+      }
+    }
+  }
 });
 
-// ── Comparar PIN ──────────────────────────────────────────────────
-userSchema.methods.checkPin = async function (pin) {
-  return bcrypt.compare(pin, this.pin);
+// Método para comparar PIN
+User.prototype.checkPin = async function (candidatePin) {
+  return await bcrypt.compare(candidatePin, this.pin);
 };
 
-// ── Nombre completo virtual ───────────────────────────────────────
-userSchema.virtual('nombreCompleto').get(function () {
-  return `${this.nombre} ${this.apellido}`;
-});
-
-module.exports = mongoose.model('User', userSchema);
+module.exports = User;

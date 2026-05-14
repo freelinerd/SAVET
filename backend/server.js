@@ -6,12 +6,16 @@ const morgan    = require('morgan');
 const rateLimit = require('express-rate-limit');
 
 const { connectDB, sequelize } = require('./src/config/database');
-const { authRouter, requestRouter, categoryRouter, userRouter, chatRouter } =
-  require('./src/routes/index');
+const { authRouter, requestRouter, categoryRouter, userRouter, chatRouter } = require('./src/routes/index');
+
+// ── CORRECCIÓN 1: Solo importar una vez desde nuevas.routes ──────────
+const { emergenciasRouter, telemedicinaRouter } = require('./src/routes/nuevas.routes');
+
 const adminRouter    = require('./src/routes/admin.routes');
 const registroRouter = require('./src/routes/registro.routes');
 const errorMiddleware = require('./src/middleware/error.middleware');
 
+// ── CORRECCIÓN 2: Definir 'app' antes de usarlo ──────────────────────
 const app = express();
 
 // ── Seguridad ─────────────────────────────────────────────────────
@@ -30,33 +34,29 @@ app.use(cors({
   credentials: true,
 }));
 
-// ── Rate limit global ─────────────────────────────────────────────
-app.use(rateLimit({
-  windowMs: 60 * 1000,
-  max: 100,
-  message: { ok: false, message: 'Demasiadas solicitudes. Intente en un momento.' },
-}));
+app.use(express.json());
+app.use(morgan('dev'));
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
-if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
+// ── Rate Limiting ─────────────────────────────────────────────────
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100
+});
+app.use('/api/', limiter);
 
-// ── Health check ──────────────────────────────────────────────────
-app.get('/health', (_, res) => res.json({
-  ok: true, service: 'Hermandad API v2', timestamp: new Date().toISOString(),
-}));
-
-// ── Rutas app móvil ───────────────────────────────────────────────
+// ── Rutas App Móvil ───────────────────────────────────────────────
 app.use('/api/auth',       authRouter);
 app.use('/api/requests',   requestRouter);
 app.use('/api/categories', categoryRouter);
 app.use('/api/users',      userRouter);
 app.use('/api/chat',       chatRouter);
 
-// ── Rutas panel administrativo (HVP) ─────────────────────────────
-// Todas bajo /api/admin/ — completamente separadas de la app móvil
-app.use('/api/admin', adminRouter);
+// ── CORRECCIÓN 3: Registrar las nuevas rutas aquí ────────────────────
+app.use('/api/emergencias',  emergenciasRouter);
+app.use('/api/telemedicina', telemedicinaRouter);
 
+// ── Rutas panel administrativo (HVP) ─────────────────────────────
+app.use('/api/admin', adminRouter);
 app.use('/api/registro', registroRouter);
 
 // ── 404 ───────────────────────────────────────────────────────────
@@ -69,20 +69,21 @@ app.use(errorMiddleware);
 
 // ── Arranque ──────────────────────────────────────────────────────
 const start = async () => {
-  await connectDB();
-  await sequelize.sync({ alter: false, force: false });
-  console.log('✅  Tablas App_* verificadas');
+  try {
+    await connectDB();
+    // En producción solemos usar alter: false para no dañar tablas existentes
+    await sequelize.sync({ alter: false, force: false });
+    console.log('✅  Tablas App_* verificadas');
 
-  const PORT = process.env.PORT || 3000;
-  app.listen(PORT, () => {
-    console.log(`\n🛡  Hermandad API corriendo en puerto ${PORT}`);
-    console.log(`📱  App móvil : /api/auth, /api/requests, /api/categories, /api/chat`);
-    console.log(`🖥  Panel admin: /api/admin/auth/login  (código HVP-XXX)`);
-    console.log(`🔗  Health    : http://localhost:${PORT}/health\n`);
-  });
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => {
+      console.log(`\n🛡  Hermandad API corriendo en puerto ${PORT}`);
+      console.log(`📱  Rutas listas: /api/auth, /api/requests, /api/emergencias, etc.`);
+    });
+  } catch (error) {
+    console.error('❌ Error al iniciar el servidor:', error);
+    process.exit(1);
+  }
 };
 
-start().catch(err => {
-  console.error('Error arrancando el servidor:', err);
-  process.exit(1);
-});
+start();

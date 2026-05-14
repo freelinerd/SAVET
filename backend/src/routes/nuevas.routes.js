@@ -25,7 +25,7 @@ emergenciasRouter.post('/', protect,
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
 
       const { latitud, longitud } = req.body;
-      const urlMapa = `https://maps.google.com/?q=${latitud},${longitud}`;
+      const urlMapa = `https://www.google.com/maps?q=${latitud},${longitud}`;
 
       const alerta = await Emergencia.create({
         cedulaUsuario: req.user.cedula,

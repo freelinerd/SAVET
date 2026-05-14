@@ -14,6 +14,8 @@ require('../models/AdminUser');   // ← nuevo
 require('../models/Category');
 require('../models/Request');
 require('../models/RequestHistory');
+require('../models/Emergencia');
+require('../models/Telemedicina');
 
 async function syncTables() {
   await connectDB();
