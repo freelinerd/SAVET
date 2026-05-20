@@ -1,0 +1,135 @@
+/**
+ * Sistema de permisos RBAC con overrides individuales.
+ *
+ * Cada admin tiene:
+ *   1. Un ROL predefinido con permisos base
+ *   2. OVERRIDES individuales que agregan o quitan permisos del rol
+ *
+ * Permiso final = (permisos del rol) + (agregados) - (removidos)
+ */
+
+// ── Permisos disponibles en el sistema ───────────────────────────
+const PERMISOS = {
+  // Solicitudes
+  VER_SOLICITUDES:       'ver_solicitudes',
+  GESTIONAR_SOLICITUDES: 'gestionar_solicitudes',
+
+  // Registros de miembros
+  VER_REGISTROS:         'ver_registros',
+  APROBAR_REGISTROS:     'aprobar_registros',
+
+  // Emergencias SOS
+  VER_EMERGENCIAS:       'ver_emergencias',
+  RESOLVER_EMERGENCIAS:  'resolver_emergencias',
+
+  // Telemedicina
+  VER_TELEMEDICINA:      'ver_telemedicina',
+  GESTIONAR_TELEMEDICINA:'gestionar_telemedicina',
+
+  // Miembros
+  VER_MIEMBROS:          'ver_miembros',
+  GESTIONAR_ACCESOS:     'gestionar_accesos',
+
+  // Sistema (solo superadmin)
+  GESTIONAR_ADMINS:      'gestionar_admins',
+  GESTIONAR_CATEGORIAS:  'gestionar_categorias',
+  VER_LOGS:              'ver_logs',
+};
+
+// ── Roles predefinidos con sus permisos base ──────────────────────
+const ROLES = {
+  superadmin: {
+    label:       'Superadmin',
+    descripcion: 'Acceso total sin restricciones',
+    permisos:    Object.values(PERMISOS), // todos
+  },
+  coordinador_medico: {
+    label:       'Coordinador Médico',
+    descripcion: 'Solicitudes médicas, telemedicina y emergencias',
+    permisos: [
+      PERMISOS.VER_SOLICITUDES,
+      PERMISOS.GESTIONAR_SOLICITUDES,
+      PERMISOS.VER_EMERGENCIAS,
+      PERMISOS.RESOLVER_EMERGENCIAS,
+      PERMISOS.VER_TELEMEDICINA,
+      PERMISOS.GESTIONAR_TELEMEDICINA,
+      PERMISOS.VER_MIEMBROS,
+    ],
+    departamento: 'Médico y Salud',
+  },
+  coordinador_legal: {
+    label:       'Coordinador Legal',
+    descripcion: 'Solicitudes legales y asesoría',
+    permisos: [
+      PERMISOS.VER_SOLICITUDES,
+      PERMISOS.GESTIONAR_SOLICITUDES,
+      PERMISOS.VER_MIEMBROS,
+    ],
+    departamento: 'Legal y Asesoría',
+  },
+  coordinador_administrativo: {
+    label:       'Coordinador Administrativo',
+    descripcion: 'Solicitudes administrativas y registro de miembros',
+    permisos: [
+      PERMISOS.VER_SOLICITUDES,
+      PERMISOS.GESTIONAR_SOLICITUDES,
+      PERMISOS.VER_REGISTROS,
+      PERMISOS.APROBAR_REGISTROS,
+      PERMISOS.VER_MIEMBROS,
+      PERMISOS.GESTIONAR_ACCESOS,
+    ],
+    departamento: 'Administrativo',
+  },
+  coordinador_beneficios: {
+    label:       'Coordinador Beneficios',
+    descripcion: 'Solicitudes de préstamos y pagos',
+    permisos: [
+      PERMISOS.VER_SOLICITUDES,
+      PERMISOS.GESTIONAR_SOLICITUDES,
+      PERMISOS.VER_MIEMBROS,
+    ],
+    departamento: 'Beneficios y Pagos',
+  },
+  soporte: {
+    label:       'Soporte',
+    descripcion: 'Solo lectura en todas las secciones',
+    permisos: [
+      PERMISOS.VER_SOLICITUDES,
+      PERMISOS.VER_REGISTROS,
+      PERMISOS.VER_EMERGENCIAS,
+      PERMISOS.VER_TELEMEDICINA,
+      PERMISOS.VER_MIEMBROS,
+    ],
+  },
+};
+
+/**
+ * Calcula los permisos efectivos de un admin.
+ * Combina el rol base con los overrides individuales.
+ *
+ * @param {string}   rol              - Rol del admin
+ * @param {string[]} permisosAgregados  - Permisos extra sobre el rol
+ * @param {string[]} permisosRemovidos  - Permisos quitados del rol
+ * @returns {string[]} Lista de permisos efectivos
+ */
+const calcularPermisos = (rol, permisosAgregados = [], permisosRemovidos = []) => {
+  const base = ROLES[rol]?.permisos || [];
+  const set  = new Set([...base, ...permisosAgregados]);
+  permisosRemovidos.forEach(p => set.delete(p));
+  return [...set];
+};
+
+/**
+ * Verifica si un admin tiene un permiso específico.
+ */
+const tienePermiso = (admin, permiso) => {
+  if (!admin) return false;
+  const efectivos = calcularPermisos(
+    admin.rol,
+    admin.permisosAgregados || [],
+    admin.permisosRemovidos || [],
+  );
+  return efectivos.includes(permiso);
+};
+
+module.exports = { PERMISOS, ROLES, calcularPermisos, tienePermiso };

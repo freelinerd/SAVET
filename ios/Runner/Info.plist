@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Necesitamos su ubicación para atender emergencias.</string>
+	<string>SAVET necesita su ubicacion para enviar su posicion al equipo de emergencia cuando usted use el boton de panico.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Necesitamos su ubicación para emergencias incluso en segundo plano.</string>
+	<string>SAVET usa su ubicacion solo para ayudarle durante una emergencia.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

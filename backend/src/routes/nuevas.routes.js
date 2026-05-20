@@ -3,26 +3,29 @@ const { body, validationResult } = require('express-validator');
 const Emergencia   = require('../models/Emergencia');
 const Telemedicina = require('../models/Telemedicina');
 const { protect }      = require('../middleware/auth.middleware');
-const { protectAdmin } = require('../middleware/admin.middleware');
+const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middleware/admin.middleware');
+const { PERMISOS } = require('../utils/permisos');
 const { findMemberByCedula } = require('../services/member.service');
 const R = require('../utils/response');
 const { format } = require('../utils/cedula');
+const { emitAreaUpdate } = require('../utils/realtime');
+const { logAdminAction } = require('../utils/audit');
 
 // ================================================================
-// EMERGENCIAS — /api/emergencias
+// EMERGENCIAS â€” /api/emergencias
 // ================================================================
 const emergenciasRouter = express.Router();
 
-// POST /api/emergencias — miembro activa el botón SOS
+// POST /api/emergencias â€” miembro activa el botÃ³n SOS
 emergenciasRouter.post('/', protect,
   [
-    body('latitud').isFloat().withMessage('Latitud inválida'),
-    body('longitud').isFloat().withMessage('Longitud inválida'),
+    body('latitud').isFloat().withMessage('Latitud invÃ¡lida'),
+    body('longitud').isFloat().withMessage('Longitud invÃ¡lida'),
   ],
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos invÃ¡lidos', errors.array());
 
       const { latitud, longitud } = req.body;
       const urlMapa = `https://www.google.com/maps?q=${latitud},${longitud}`;
@@ -35,10 +38,28 @@ emergenciasRouter.post('/', protect,
         estado: 'activa',
       });
 
-      // Log en consola para el equipo logístico (en producción → notificación push/SMS)
-      console.log(`\n🚨 ALERTA SOS — ${new Date().toLocaleString('es-DO')}`);
+      // Log en consola para el equipo logÃ­stico
+      console.log(`\nðŸš¨ ALERTA SOS â€” ${new Date().toLocaleString('es-DO')}`);
       console.log(`   Miembro : ${req.user.cedula}`);
-      console.log(`   Ubicación: ${urlMapa}\n`);
+      console.log(`   UbicaciÃ³n: ${urlMapa}\n`);
+
+      // â”€â”€ ðŸ”´ WEBSOCKETS: Emitir la alerta al Panel Web en tiempo real â”€â”€
+      const miembro = await findMemberByCedula(req.user.cedula);
+      const nombreCompleto = miembro ? `${miembro.nombre} ${miembro.apellido}` : req.user.cedula;
+
+      emitAreaUpdate(req, 'emergencias', 'emergencia_creada', {
+        id: alerta.id,
+        nombre: nombreCompleto,
+        cedula: req.user.cedula,
+        urlMapa: alerta.urlMapa,
+        creadaEn: alerta.created_at,
+      }, {
+        tipo: 'critical',
+        titulo: 'ALERTA SOS',
+        mensaje: `${nombreCompleto} activo el boton de panico`,
+        persistente: true,
+      });
+      // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
       return R.created(res, {
         id:      alerta.id,
@@ -49,8 +70,12 @@ emergenciasRouter.post('/', protect,
   }
 );
 
-// GET /api/emergencias — panel admin ve todas las alertas
-emergenciasRouter.get('/', protectAdmin, async (req, res, next) => {
+// GET /api/emergencias â€” panel admin ve todas las alertas
+emergenciasRouter.get('/',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.VER_EMERGENCIAS),
+  async (req, res, next) => {
   try {
     const { estado } = req.query;
     const where = estado ? { estado } : {};
@@ -84,15 +109,18 @@ emergenciasRouter.get('/', protectAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// PUT /api/emergencias/:id/resolver — admin registra la resolución
-emergenciasRouter.put('/:id/resolver', protectAdmin,
+// PUT /api/emergencias/:id/resolver â€” admin registra la resoluciÃ³n
+emergenciasRouter.put('/:id/resolver',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.RESOLVER_EMERGENCIAS),
   [
-    body('estado').isIn(['en_atencion', 'resuelta', 'falsa_alarma']).withMessage('Estado inválido'),
+    body('estado').isIn(['en_atencion', 'resuelta', 'falsa_alarma']).withMessage('Estado invÃ¡lido'),
   ],
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos invÃ¡lidos', errors.array());
 
       const alerta = await Emergencia.findByPk(req.params.id);
       if (!alerta) return R.notFound(res, 'Alerta no encontrada');
@@ -104,29 +132,46 @@ emergenciasRouter.put('/:id/resolver', protectAdmin,
         resueltaEn:       new Date(),
       });
 
+      emitAreaUpdate(req, 'emergencias', 'emergencia_actualizada', {
+        id: alerta.id,
+        estado: alerta.estado,
+        atendidaPor: req.admin.codigoHVP,
+      }, {
+        tipo: 'info',
+        titulo: 'Emergencia actualizada',
+        mensaje: `Alerta #${alerta.id} marcada como ${alerta.estado}`,
+      });
+      await logAdminAction(req, {
+        accion: 'emergencia.estado',
+        entidad: 'Emergencia',
+        entidadId: alerta.id,
+        descripcion: `Cambio emergencia #${alerta.id} a ${alerta.estado}`,
+        metadata: { estado: alerta.estado, notas: req.body.notas || '' },
+      });
+
       return R.ok(res, { id: alerta.id, estado: alerta.estado }, 'Alerta actualizada');
     } catch (err) { next(err); }
   }
 );
 
 // ================================================================
-// TELEMEDICINA — /api/telemedicina
+// TELEMEDICINA â€” /api/telemedicina
 // ================================================================
 const telemedicinaRouter = express.Router();
 
-// POST /api/telemedicina — miembro solicita consulta
+// POST /api/telemedicina â€” miembro solicita consulta
 telemedicinaRouter.post('/', protect,
   [
-    body('tipoConsulta').isIn(['Videollamada', 'Llamada telefónica', 'Consulta presencial'])
-      .withMessage('Tipo de consulta inválido'),
+    body('tipoConsulta').isIn(['Videollamada', 'Llamada telefÃ³nica', 'Consulta presencial'])
+      .withMessage('Tipo de consulta invÃ¡lido'),
     body('descripcion').isLength({ min: 5, max: 2000 })
-      .withMessage('Descripción entre 5 y 2000 caracteres'),
-    body('fechaDeseada').isDate().withMessage('Fecha inválida'),
+      .withMessage('DescripciÃ³n entre 5 y 2000 caracteres'),
+    body('fechaDeseada').isDate().withMessage('Fecha invÃ¡lida'),
   ],
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos invÃ¡lidos', errors.array());
 
       const consulta = await Telemedicina.create({
         cedulaUsuario: req.user.cedula,
@@ -136,15 +181,29 @@ telemedicinaRouter.post('/', protect,
         estado:        'pendiente',
       });
 
+      // â”€â”€ ðŸ”´ WEBSOCKETS: Aviso silencioso de Telemedicina â”€â”€
+      const miembro = await findMemberByCedula(req.user.cedula);
+      const nombreCompleto = miembro ? `${miembro.nombre} ${miembro.apellido}` : req.user.cedula;
+
+      emitAreaUpdate(req, 'telemedicina', 'telemedicina_creada', {
+        id: consulta.id,
+        nombre: nombreCompleto,
+        tipo: req.body.tipoConsulta
+      }, {
+        tipo: 'info',
+        titulo: 'Nueva telemedicina',
+        mensaje: `${nombreCompleto} solicito ${req.body.tipoConsulta}`,
+      });
+
       return R.created(res, {
         id:     consulta.id,
         estado: consulta.estado,
-      }, 'Solicitud de consulta médica recibida. Un especialista le contactará pronto.');
+      }, 'Solicitud de consulta mÃ©dica recibida. Un especialista le contactarÃ¡ pronto.');
     } catch (err) { next(err); }
   }
 );
 
-// GET /api/telemedicina/mis-consultas — miembro ve sus consultas
+// GET /api/telemedicina/mis-consultas â€” miembro ve sus consultas
 telemedicinaRouter.get('/mis-consultas', protect, async (req, res, next) => {
   try {
     const consultas = await Telemedicina.findAll({
@@ -155,8 +214,12 @@ telemedicinaRouter.get('/mis-consultas', protect, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/telemedicina/admin — panel admin ve todas
-telemedicinaRouter.get('/admin', protectAdmin, async (req, res, next) => {
+// GET /api/telemedicina/admin â€” panel admin ve todas
+telemedicinaRouter.get('/admin',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.VER_TELEMEDICINA),
+  async (req, res, next) => {
   try {
     const { estado } = req.query;
     const where = estado ? { estado } : {};
@@ -181,9 +244,12 @@ telemedicinaRouter.get('/admin', protectAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// PUT /api/telemedicina/:id — admin confirma/asigna médico
-telemedicinaRouter.put('/:id', protectAdmin,
-  [body('estado').isIn(['pendiente','confirmada','completada','cancelada']).withMessage('Estado inválido')],
+// PUT /api/telemedicina/:id â€” admin confirma/asigna mÃ©dico
+telemedicinaRouter.put('/:id',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.GESTIONAR_TELEMEDICINA),
+  [body('estado').isIn(['pendiente','confirmada','completada','cancelada']).withMessage('Estado invÃ¡lido')],
   async (req, res, next) => {
     try {
       const consulta = await Telemedicina.findByPk(req.params.id);
@@ -197,6 +263,27 @@ telemedicinaRouter.put('/:id', protectAdmin,
         linkConsulta:    req.body.linkConsulta    || consulta.linkConsulta,
         notasMedico:     req.body.notasMedico     || consulta.notasMedico,
         atendidaPor:     req.admin.codigoHVP,
+      });
+
+      emitAreaUpdate(req, 'telemedicina', 'telemedicina_actualizada', {
+        id: consulta.id,
+        estado: consulta.estado,
+        atendidaPor: req.admin.codigoHVP,
+      }, {
+        tipo: 'info',
+        titulo: 'Telemedicina actualizada',
+        mensaje: `Consulta #${consulta.id} marcada como ${consulta.estado}`,
+      });
+      await logAdminAction(req, {
+        accion: 'telemedicina.actualizar',
+        entidad: 'Telemedicina',
+        entidadId: consulta.id,
+        descripcion: `Actualizo consulta #${consulta.id} a ${consulta.estado}`,
+        metadata: {
+          estado: consulta.estado,
+          medicoAsignado: consulta.medicoAsignado,
+          horaConfirmada: consulta.horaConfirmada,
+        },
       });
 
       return R.ok(res, { consulta }, 'Consulta actualizada');

@@ -1,29 +1,26 @@
 const jwt       = require('jsonwebtoken');
 const AdminUser = require('../models/AdminUser');
+const { PERMISOS } = require('../utils/permisos');
 
-/**
- * Genera un JWT marcado como 'admin_panel'.
- * Este token es DIFERENTE al de los miembros — tiene un claim extra
- * que el middleware verifica para que nunca funcione en la app móvil.
- */
 const generateAdminToken = (admin) => jwt.sign(
   {
-    id:        admin.id,
-    codigoHVP: admin.codigoHVP,
-    rol:       admin.rol,
-    tipo:      'admin_panel',     // ← claim exclusivo del panel admin
+    id:                  admin.id,
+    codigoHVP:           admin.codigoHVP,
+    rol:                 admin.rol,
+    tipo:                'admin_panel',
+    debecambiarPassword: admin.debecambiarPassword,
   },
   process.env.JWT_SECRET,
-  { expiresIn: process.env.JWT_EXPIRES_IN || '8h' } // sesión más corta para admins
+  { expiresIn: '8h' }
 );
 
 /**
- * Login del panel administrativo.
- * Acepta código HVP (ej: HVP-001) y contraseña.
+ * Login del panel.
+ * Si debecambiarPassword = true, devuelve un flag especial
+ * para que el panel muestre la pantalla de cambio obligatorio.
  */
 const loginAdmin = async (codigoHVP, password) => {
   const codigo = codigoHVP?.toUpperCase().trim();
-
   if (!codigo?.startsWith('HVP-')) {
     throw { statusCode: 401, message: 'Código HVP inválido' };
   }
@@ -38,19 +35,48 @@ const loginAdmin = async (codigoHVP, password) => {
   admin.ultimoAcceso = new Date();
   await admin.save();
 
+  const token = generateAdminToken(admin);
+
+  return {
+    token,
+    admin:               admin.toPublic(),
+    debecambiarPassword: admin.debecambiarPassword,
+    // Si debe cambiar la contraseña, el panel bloquea todo hasta que lo haga
+  };
+};
+
+/**
+ * Cambiar contraseña — obligatorio en el primer login.
+ * Después de esto, debecambiarPassword = false.
+ */
+const cambiarPassword = async (adminId, passwordActual, nuevaPassword) => {
+  const admin = await AdminUser.findByPk(adminId);
+  if (!admin) throw { statusCode: 404, message: 'Admin no encontrado' };
+
+  // Verificar contraseña actual
+  const valida = await admin.checkPassword(passwordActual);
+  if (!valida) throw { statusCode: 401, message: 'Contraseña actual incorrecta' };
+
+  if (nuevaPassword.length < 8) {
+    throw { statusCode: 400, message: 'La nueva contraseña debe tener al menos 8 caracteres' };
+  }
+
+  // Actualizar contraseña y marcar como cambiada
+  admin.passwordHash          = nuevaPassword;
+  admin.debecambiarPassword   = false;
+  await admin.save();
+
+  // Devolver nuevo token sin el flag de cambio obligatorio
   return {
     token: generateAdminToken(admin),
     admin: admin.toPublic(),
   };
 };
 
-/**
- * Obtiene el perfil del admin autenticado.
- */
 const getAdminMe = async (id) => {
   const admin = await AdminUser.findByPk(id);
   if (!admin) throw { statusCode: 404, message: 'Admin no encontrado' };
   return admin.toPublic();
 };
 
-module.exports = { loginAdmin, getAdminMe };
+module.exports = { loginAdmin, cambiarPassword, getAdminMe };

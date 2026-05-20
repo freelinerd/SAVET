@@ -1,100 +1,109 @@
-const express = require('express');
-const { protect } = require('../middleware/auth.middleware');
-const { ok, fail } = require('../utils/response');
+const express   = require('express');
 const rateLimit = require('express-rate-limit');
+const { protect } = require('../middleware/auth.middleware');
+const R = require('../utils/response');
 
 const router = express.Router();
 
-const chatLimiter = rateLimit({
+// Rate limit — 20 mensajes por minuto por usuario
+router.use(protect);
+router.use(rateLimit({
   windowMs: 60 * 1000,
   max: 20,
-  keyGenerator: (req) => req.user?._id?.toString() || req.ip,
+  keyGenerator: (req) => req.user?.cedula || req.ip,
   message: { ok: false, message: 'Demasiados mensajes. Espere un momento.' },
-});
+}));
 
 const SYSTEM_PROMPT = `
 Eres el Asistente Virtual oficial de la Hermandad de Veteranos Pensionados
 de las Fuerzas Armadas y la Policía Nacional de la República Dominicana.
+Tu nombre es SAVET (Sistema de Atención al Veterano).
 
-INFORMACIÓN CLAVE QUE DEBES CONOCER:
+INFORMACIÓN CLAVE:
 - Los pagos de pensión se realizan entre los días 18 y 25 de cada mes.
 - Si el día de pago cae en fin de semana o feriado, se paga el siguiente día laborable.
-- Para solicitar préstamos se necesita: cédula, carnet de pensionado y formulario en oficina.
+- Para préstamos se necesita: cédula, carnet de pensionado y formulario en oficina.
 - Seguro médico SENASA: puede solicitarse en la app o en las oficinas.
 - Teléfonos: (809) 682-8266 y (809) 688-6461.
-- Dirección: Av. John F. Kennedy casi esq. Leopoldo Navarro, Santo Domingo.
-- Horario de oficina: lunes a viernes de 8:00 a.m. a 4:00 p.m.
-- WhatsApp disponible en (809) 682-8266.
+- WhatsApp: (809) 682-8266.
+- Dirección: Av. John F. Kennedy esq. Leopoldo Navarro, Santo Domingo.
+- Horario: lunes a viernes de 8:00 a.m. a 4:00 p.m.
+- Para emergencias médicas usa el botón SOS en la app.
+- Para citas médicas usa la sección de Telemedicina en la app.
+
+SERVICIOS DISPONIBLES EN LA APP:
+- Solicitudes: Médico, Dental, Seguro SENASA, Legal, Administrativo, Préstamo, Carnet.
+- Botón SOS/Pánico para emergencias.
+- Telemedicina: videollamada, llamada telefónica o consulta presencial.
+- Chatbot de ayuda (soy yo).
 
 INSTRUCCIONES DE COMPORTAMIENTO:
-- Atiende a pensionados militares y policiales, muchos adultos mayores.
-- Oraciones cortas. Sin tecnicismos. Máximo 3 párrafos por respuesta.
-- Tono cálido y respetuoso.
-- Responde SIEMPRE en español dominicano.
+- Responde SIEMPRE en español dominicano, cálido y respetuoso.
+- Los usuarios son pensionados militares y policiales, muchos adultos mayores.
+- Oraciones cortas y claras. Sin tecnicismos. Máximo 3 párrafos.
+- Si no sabes algo con certeza, di: "Para esa información, llame al (809) 682-8266."
+- Nunca inventes montos, fechas específicas de pagos ni datos personales.
+- Si alguien menciona una emergencia médica, indícale que use el botón SOS rojo en la app.
 `.trim();
 
-router.post('/', protect, chatLimiter, async (req, res, next) => {
+router.post('/', async (req, res, next) => {
   try {
-    console.log('1. Iniciando petición de chat...');
-    
     const { messages } = req.body;
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return fail(res, 'Mensajes requeridos', 400);
+    if (!Array.isArray(messages) || !messages.length) {
+      return R.fail(res, 'Mensajes requeridos', 400);
     }
 
-    const recentMessages = messages.slice(-10);
-
-    console.log('2. Mapeando mensajes...');
-    const geminiMessages = recentMessages.map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content || '' }]
+    // Solo los últimos 10 mensajes para controlar tokens
+    const recentMessages = messages.slice(-10).map(m => ({
+      role:    m.role === 'user' ? 'user' : 'assistant',
+      content: String(m.content || '').slice(0, 500), // límite por mensaje
     }));
 
-    console.log('3. Preparando conexión con Gemini...');
-    if (!process.env.GEMINI_API_KEY) {
-      throw new Error("LA VARIABLE GEMINI_API_KEY ESTÁ VACÍA O NO SE LEYÓ DEL .env");
-    }
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
-
-    console.log('4. Haciendo el fetch a la API de Google...');
-    const response = await fetch(url, {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type':  'application/json',
+        'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
       },
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_PROMPT }] 
-        },
-        contents: geminiMessages,
-        generationConfig: {
-          maxOutputTokens: 500,
-          temperature: 0.7,
-        }
+        model:       'llama-3.1-8b-instant', // gratis, rápido, bueno en español
+        max_tokens:  400,
+        temperature: 0.7,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          ...recentMessages,
+        ],
       }),
     });
 
-    console.log('5. Respuesta recibida, evaluando status...');
     if (!response.ok) {
-      const errorBody = await response.text(); 
-      console.error('❌ RECHAZO DE GEMINI:', response.status, errorBody);
-      return fail(res, 'Asistente temporalmente no disponible.', 503);
+      const error = await response.json().catch(() => ({}));
+      console.error('[Groq] Error:', response.status, error);
+
+      // Si se agotó el límite gratuito
+      if (response.status === 429) {
+        return R.fail(res,
+          'El asistente está ocupado. Intente en un momento o llame al (809) 682-8266.',
+          503
+        );
+      }
+
+      return R.fail(res,
+        'El asistente no está disponible. Llame al (809) 682-8266.',
+        503
+      );
     }
 
-    console.log('6. Parseando JSON...');
-    const data = await response.json();
-    
-    console.log('7. Extrayendo respuesta...');
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude generar una respuesta.';
+    const data  = await response.json();
+    const reply = data.choices?.[0]?.message?.content || '';
 
-    console.log('8. ¡Todo un éxito! Enviando al celular.');
-    return ok(res, { reply });
-
+    return R.ok(res, { reply });
   } catch (err) {
-    // AQUÍ ATRAPAMOS EL ERROR 500
-    console.error('🚨 ERROR 500 FATAL (CRASH DEL CÓDIGO):', err);
-    return fail(res, 'Error interno del servidor al procesar el chat.', 500);
+    console.error('[Chat] Error:', err.message);
+    return R.fail(res,
+      'No se pudo conectar con el asistente. Llame al (809) 682-8266.',
+      503
+    );
   }
 });
 

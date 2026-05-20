@@ -23,6 +23,7 @@ class ApiEndpoints {
 
   // Usuarios
   static const String profile    = '/users/profile';
+  static const String serviceStatus = '/service-status/me';
 
   // Categorías
   static const String categories = '/categories';

@@ -6,8 +6,6 @@ import '/core/constants/app_colors.dart';
 import '/core/constants/app_styles.dart';
 import '/core/providers/auth_provider.dart';
 import 'register_screen.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:geolocator/geolocator.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -19,111 +17,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _cedulaController = TextEditingController();
   final _pinController = TextEditingController();
   bool _pinVisible = false;
-
-// ── NUEVO: Solicitar permisos y validar GPS al cargar el Login ──
-  @override
-  void initState() {
-    super.initState();
-    _prepararPermisos();
-  }
-
-  Future<void> _prepararPermisos() async {
-    // 1. Verificar si el hardware (GPS) está encendido
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      // El GPS está apagado, mostramos aviso amigable
-      if (mounted) _mostrarDialogoGPS();
-      return;
-    }
-
-    // 2. Si el GPS está encendido, pedimos el permiso a la app
-    var status = await Permission.locationWhenInUse.status;
-    if (status.isDenied) {
-      status = await Permission.locationWhenInUse.request();
-    }
-
-    // 3. Si el usuario le dio a "No volver a preguntar" en el pasado
-    if (status.isPermanentlyDenied) {
-      if (mounted) _mostrarDialogoAjustes();
-      return;
-    }
-
-    if (status.isGranted) {
-      debugPrint("GPS encendido y permisos concedidos correctamente.");
-    }
-  }
-
-  // Diálogo si el GPS físico está apagado
-  void _mostrarDialogoGPS() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(children: [
-          Icon(Icons.location_off, color: AppColors.accentRed, size: 28),
-          SizedBox(width: 10),
-          Text('GPS Apagado', style: TextStyle(color: AppColors.primaryNavy)),
-        ]),
-        content: const Text(
-          'Para que el Botón de Pánico funcione correctamente en caso de emergencia, necesitamos que encienda la ubicación (GPS) de su dispositivo.',
-          style: TextStyle(fontSize: 16, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Omitir por ahora',
-                style: TextStyle(color: AppColors.grey600)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryNavy),
-            onPressed: () async {
-              Navigator.pop(context);
-              // Esto abre la pantalla de ajustes de ubicación del celular automáticamente
-              await Geolocator.openLocationSettings();
-              // Volvemos a chequear cuando regrese
-              _prepararPermisos();
-            },
-            child: const Text('Encender GPS',
-                style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Diálogo si bloqueó los permisos permanentemente
-  void _mostrarDialogoAjustes() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Permiso Denegado',
-            style: TextStyle(color: AppColors.primaryNavy)),
-        content: const Text(
-          'Los permisos de ubicación fueron denegados permanentemente. Debe ir a los ajustes de la aplicación para habilitarlos manualmente.',
-          style: TextStyle(fontSize: 16, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar',
-                style: TextStyle(color: AppColors.grey600)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryNavy),
-            onPressed: () async {
-              Navigator.pop(context);
-              await openAppSettings(); // Abre los ajustes de la app
-            },
-            child: const Text('Abrir Ajustes',
-                style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
 
   Future<void> _iniciarSesion() async {
     await ref

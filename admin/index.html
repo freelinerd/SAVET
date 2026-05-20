@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Admin — Hermandad de Veteranos</title>
-  <!-- Agrega esta línea justo debajo del title -->
+  <title>Panel Admin â€” Hermandad de Veteranos</title>
+  <!-- Agrega esta lÃ­nea justo debajo del title -->
   <link rel="icon" type="image/png" href="../assets/logo_hermandad.png">
   <style>
     *,
@@ -46,12 +46,12 @@
     body {
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
-      /* Vuelve al color grisáceo original */
+      /* Vuelve al color grisÃ¡ceo original */
       color: var(--text);
       font-size: 14px;
     }
 
-    /* ── Layout ── */
+    /* â”€â”€ Layout â”€â”€ */
     #app {
       display: flex;
       min-height: 100vh;
@@ -88,7 +88,7 @@
       margin-left: 0;
     }
 
-    /* ── Header ── */
+    /* â”€â”€ Header â”€â”€ */
     #header {
       height: var(--header-h);
       background: var(--white);
@@ -159,7 +159,7 @@
       font-size: 13px;
     }
 
-    /* ── Sidebar ── */
+    /* â”€â”€ Sidebar â”€â”€ */
     .sidebar-logo {
       padding: 20px 20px 16px;
       border-bottom: 1px solid rgba(255, 255, 255, .12);
@@ -269,7 +269,7 @@
       border-color: var(--red);
     }
 
-    /* ── Content area ── */
+    /* â”€â”€ Content area â”€â”€ */
     #content {
       padding: 24px;
       flex: 1;
@@ -304,7 +304,7 @@
       margin-top: 2px;
     }
 
-    /* ── Stats grid ── */
+    /* â”€â”€ Stats grid â”€â”€ */
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -359,7 +359,7 @@
       color: var(--warn);
     }
 
-    /* ── Table ── */
+    /* â”€â”€ Table â”€â”€ */
     .table-card {
       background: var(--white);
       border-radius: var(--radius);
@@ -448,7 +448,7 @@
       margin-top: 2px;
     }
 
-    /* ── Badges / Pills ── */
+    /* â”€â”€ Badges / Pills â”€â”€ */
     .pill {
       display: inline-flex;
       align-items: center;
@@ -500,7 +500,7 @@
       color: var(--navy);
     }
 
-    /* ── Buttons ── */
+    /* â”€â”€ Buttons â”€â”€ */
     .btn {
       padding: 9px 16px;
       border-radius: 7px;
@@ -557,7 +557,7 @@
       font-size: 12px;
     }
 
-    /* ── Modal ── */
+    /* â”€â”€ Modal â”€â”€ */
     .overlay {
       position: fixed;
       inset: 0;
@@ -647,7 +647,7 @@
       min-height: 80px;
     }
 
-    /* 👇 AGREGA ESTO PARA LA CONTRASEÑA 👇 */
+    /* ðŸ‘‡ AGREGA ESTO PARA LA CONTRASEÃ‘A ðŸ‘‡ */
     .password-wrapper {
       position: relative;
       display: flex;
@@ -658,7 +658,7 @@
       padding-right: 40px;
     }
 
-    /* Deja espacio para que el texto no pise el ícono */
+    /* Deja espacio para que el texto no pise el Ã­cono */
     .toggle-password {
       position: absolute;
       right: 8px;
@@ -681,7 +681,7 @@
       margin-top: 24px;
     }
 
-    /* ── Login page ── */
+    /* â”€â”€ Login page â”€â”€ */
     #login-page {
       min-height: 100vh;
       display: flex;
@@ -690,7 +690,7 @@
       position: relative;
       /* Necesario para la capa de difuminado */
       background-image: url('../assets/museo.jpeg');
-      /* <-- Pon aquí tu imagen */
+      /* <-- Pon aquÃ­ tu imagen */
       background-size: cover;
       background-position: center;
     }
@@ -770,7 +770,7 @@
       border-radius: 50%;
     }
 
-    /* ── Detail view ── */
+    /* â”€â”€ Detail view â”€â”€ */
     .detail-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -840,7 +840,7 @@
       margin-top: 2px;
     }
 
-    /* ── Responsive ── */
+    /* â”€â”€ Responsive â”€â”€ */
     @media (max-width: 768px) {
       #sidebar {
         transform: translateX(-100%);
@@ -863,7 +863,7 @@
 
 <body>
 
-  <!-- ── LOGIN ─────────────────────────────────────────────────── -->
+  <!-- â”€â”€ LOGIN â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
   <div id="login-page">
     <div class="login-card">
       <div class="login-logo">
@@ -871,26 +871,41 @@
             alt="Logo Institucional" class="brand-logo-img">
         </div>
         <h2>Panel Administrativo</h2>
-        <p>Hermandad de Veteranos Pensionados · FF.AA. y P.N.</p>
+        <p>Hermandad de Veteranos Pensionados Â· FF.AA. y P.N.</p>
       </div>
-      <div id="login-error" class="login-error">Usuario o contraseña incorrectos</div>
+      <div id="login-error" class="login-error">Usuario o contraseÃ±a incorrectos</div>
       <div class="field"><label>Usuario</label>
-        <input id="login-cedula" type="text" placeholder="HVP-ADMIN" value="HVP-ADMIN">
+        <input id="login-cedula" type="text" placeholder="CÃ³digo o Usuario HVP" value="">
       </div>
-      <div class="field"><label>Contraseña</label>
-        <input id="login-pin" type="password" placeholder="••••••••" value="Hermandad2024!">
+      <div class="field"><label>ContraseÃ±a</label>
+        <input id="login-pin" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" value="">
       </div>
       <button class="btn btn-primary" style="width:100%;justify-content:center;height:46px;font-size:15px"
         onclick="doLogin()">
         Acceder al sistema
       </button>
       <p style="text-align:center;font-size:12px;color:var(--g400);margin-top:16px">
-        Acceso exclusivo con código HVP — personal autorizado
+        Acceso exclusivo con cÃ³digo HVP â€” solo personal autorizado
       </p>
     </div>
   </div>
 
-  <!-- ── ADMIN SHELL ────────────────────────────────────────────── -->
+  <!-- â”€â”€ ADMIN SHELL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+  <div id="change-password-overlay" style="display:none;position:fixed;inset:0;background:rgba(11,44,110,.97);z-index:9999;align-items:center;justify-content:center;padding:20px">
+    <div style="background:white;border-radius:16px;padding:32px;width:100%;max-width:420px;box-shadow:0 18px 60px rgba(0,0,0,.25)">
+      <div style="text-align:center;margin-bottom:22px">
+        <div style="width:60px;height:60px;border-radius:50%;background:var(--gold-l);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:28px">&#128273;</div>
+        <h2 style="font-size:20px;font-weight:700;color:var(--navy);margin-bottom:6px">Cambio de contrasena requerido</h2>
+        <p style="font-size:13px;color:var(--g600)">Debe cambiar la contrasena temporal antes de continuar.</p>
+      </div>
+      <div id="cp-error" style="display:none;background:var(--red-l);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--red)"></div>
+      <div class="field"><label>Contrasena actual</label><input id="cp-actual" type="password" placeholder="Contrasena temporal"></div>
+      <div class="field"><label>Nueva contrasena</label><input id="cp-nueva" type="password" placeholder="Minimo 8 caracteres"></div>
+      <div class="field"><label>Confirmar nueva contrasena</label><input id="cp-confirmar" type="password" placeholder="Repita la nueva contrasena"></div>
+      <button onclick="submitCambiarPassword()" class="btn btn-primary" style="width:100%;justify-content:center;height:46px;font-size:15px;margin-top:8px">Cambiar contrasena</button>
+    </div>
+  </div>
+
   <div id="app" style="display:none">
     <!-- Sidebar -->
     <aside id="sidebar">
@@ -905,39 +920,45 @@
       <nav class="nav-section">
         <div class="nav-label">Principal</div>
         <div class="nav-item active" onclick="goTo('dashboard')">
-          <span class="nav-icon">📊</span> Dashboard
+          <span class="nav-icon">ðŸ“Š</span> Dashboard
         </div>
         <div class="nav-item" onclick="goTo('requests')">
-          <span class="nav-icon">📋</span> Solicitudes
+          <span class="nav-icon">ðŸ“‹</span> Solicitudes
           <span class="badge-count" id="pending-count">0</span>
         </div>
-        <div class="nav-label" style="margin-top:8px">Gestión</div>
+        <div class="nav-label" style="margin-top:8px">GestiÃ³n</div>
         <div class="nav-item" onclick="goTo('users')">
-          <span class="nav-icon">👥</span> Usuarios
+          <span class="nav-icon">ðŸ‘¥</span> Usuarios
         </div>
         <div class="nav-item" onclick="goTo('registros')">
-          <span class="nav-icon">📝</span> Registros
+          <span class="nav-icon">ðŸ“</span> Registros
           <span class="badge-count" id="registros-count">0</span>
         </div>
         <div class="nav-label" style="margin-top:8px">Sistema</div>
         <div class="nav-item" onclick="goTo('categories')">
-          <span class="nav-icon">📚</span> Categorías
+          <span class="nav-icon">ðŸ“š</span> CategorÃ­as
         </div>
         <div class="nav-item" onclick="goTo('admins')" id="nav-admins" style="display:none">
-          <span class="nav-icon">👤</span> Admins HVP
+          <span class="nav-icon">ðŸ‘¤</span> Admins HVP
+        </div>
+        <div class="nav-item" onclick="goTo('permisos')" id="nav-permisos" style="display:none">
+          <span class="nav-icon">&#128274;</span> Permisos
+        </div>
+        <div class="nav-item" onclick="goTo('logs')" id="nav-logs" style="display:none">
+          <span class="nav-icon">&#128221;</span> Bitacora
         </div>
         <div class="nav-item" onclick="goTo('emergencias')">
-          <span class="nav-icon">🚨</span> Emergencias
+          <span class="nav-icon">ðŸš¨</span> Emergencias
           <span class="badge-count" id="emer-count" style="background:var(--red)">0</span>
         </div>
         <div class="nav-item" onclick="goTo('telemedicina')">
-          <span class="nav-icon">🩺</span> Telemedicina
+          <span class="nav-icon">ðŸ©º</span> Telemedicina
           <span class="badge-count" id="tele-count">0</span>
         </div>
       </nav>
       <div class="sidebar-footer">
         <button class="logout-btn" onclick="doLogout()">
-          <span>⬅</span> Cerrar sesión
+          <span>â¬…</span> Cerrar sesiÃ³n
         </button>
       </div>
     </aside>
@@ -959,40 +980,40 @@
 
       <div id="content">
 
-        <!-- ── DASHBOARD ── -->
+        <!-- â”€â”€ DASHBOARD â”€â”€ -->
         <div id="page-dashboard" class="page active">
           <div class="page-header">
             <div>
               <div class="page-title">Dashboard</div>
               <div class="page-sub">Resumen general del sistema</div>
             </div>
-            <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">↻ Actualizar</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">â†» Actualizar</button>
           </div>
 
           <div class="stats" id="dash-stats">
             <div class="stat navy">
               <div class="stat-label">Total solicitudes</div>
-              <div class="stat-val" id="s-total">—</div>
+              <div class="stat-val" id="s-total">â€”</div>
             </div>
             <div class="stat warn">
               <div class="stat-label">Pendientes</div>
-              <div class="stat-val" id="s-pend">—</div>
+              <div class="stat-val" id="s-pend">â€”</div>
             </div>
             <div class="stat navy">
               <div class="stat-label">En proceso</div>
-              <div class="stat-val" id="s-proc">—</div>
+              <div class="stat-val" id="s-proc">â€”</div>
             </div>
             <div class="stat green">
               <div class="stat-label">Completadas</div>
-              <div class="stat-val" id="s-comp">—</div>
+              <div class="stat-val" id="s-comp">â€”</div>
             </div>
             <div class="stat red">
               <div class="stat-label">Rechazadas</div>
-              <div class="stat-val" id="s-rech">—</div>
+              <div class="stat-val" id="s-rech">â€”</div>
             </div>
             <div class="stat gold">
               <div class="stat-label">Usuarios activos</div>
-              <div class="stat-val" id="s-users">—</div>
+              <div class="stat-val" id="s-users">â€”</div>
             </div>
           </div>
 
@@ -1005,7 +1026,7 @@
                 <tr>
                   <th>ID</th>
                   <th>Miembro</th>
-                  <th>Categoría</th>
+                  <th>CategorÃ­a</th>
                   <th>Departamento</th>
                   <th>Fecha</th>
                   <th>Estado</th>
@@ -1020,12 +1041,12 @@
           </div>
         </div>
 
-        <!-- ── SOLICITUDES ── -->
+        <!-- â”€â”€ SOLICITUDES â”€â”€ -->
         <div id="page-requests" class="page">
           <div class="page-header">
             <div>
               <div class="page-title">Solicitudes</div>
-              <div class="page-sub">Gestión y seguimiento de solicitudes</div>
+              <div class="page-sub">GestiÃ³n y seguimiento de solicitudes</div>
             </div>
           </div>
           <div class="table-card">
@@ -1041,20 +1062,20 @@
               </select>
               <select class="filter" id="req-filter-depto" onchange="filterRequests()">
                 <option value="">Todos los departamentos</option>
-                <option>Médico y Salud</option>
-                <option>Legal y Asesoría</option>
+                <option>MÃ©dico y Salud</option>
+                <option>Legal y AsesorÃ­a</option>
                 <option>Administrativo</option>
                 <option>Beneficios y Pagos</option>
                 <option>Soporte General</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadRequests()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadRequests()">â†»</button>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>ID</th>
                   <th>Miembro</th>
-                  <th>Categoría</th>
+                  <th>CategorÃ­a</th>
                   <th>Departamento</th>
                   <th>Fecha</th>
                   <th>Estado</th>
@@ -1070,32 +1091,32 @@
           </div>
         </div>
 
-        <!-- ── USUARIOS ── -->
+        <!-- â”€â”€ USUARIOS â”€â”€ -->
         <div id="page-users" class="page">
           <div class="page-header">
             <div>
               <div class="page-title">Usuarios</div>
-              <div class="page-sub">Gestión de miembros y administradores</div>
+              <div class="page-sub">GestiÃ³n de miembros y administradores</div>
             </div>
             <button class="btn btn-primary" onclick="openNewUser()">+ Nuevo usuario</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Todos los usuarios</h3>
-              <input class="search-box" id="user-search" placeholder="Buscar por nombre o cédula..."
+              <input class="search-box" id="user-search" placeholder="Buscar por nombre o cÃ©dula..."
                 oninput="filterUsers()">
               <select class="filter" id="user-filter-rol" onchange="filterUsers()">
                 <option value="">Todos los roles</option>
                 <option value="member">Miembros</option>
                 <option value="admin">Admins</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadUsers()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadUsers()">â†»</button>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>Miembro</th>
-                  <th>Cédula</th>
+                  <th>CÃ©dula</th>
                   <th>No. Afiliado</th>
                   <th>Rango</th>
                   <th>Rol</th>
@@ -1118,22 +1139,22 @@
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Miembros esperando aprobación</h3>
+              <h3>Miembros esperando aprobaciÃ³n</h3>
               <select class="filter" id="reg-filter" onchange="loadRegistros()">
                 <option value="pendiente">Pendientes</option>
                 <option value="aprobado">Aprobados</option>
                 <option value="rechazado">Rechazados</option>
                 <option value="todas">Todos</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadRegistros()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadRegistros()">â†»</button>
             </div>
             <table>
               <thead>
                 <tr>
-                  <th>Cédula</th>
+                  <th>CÃ©dula</th>
                   <th>Nombre</th>
                   <th>Rango</th>
-                  <th>Institución</th>
+                  <th>InstituciÃ³n</th>
                   <th>Fecha</th>
                   <th>Estado</th>
                   <th>Acciones</th>
@@ -1148,28 +1169,28 @@
           </div>
         </div>
 
-        <!-- ── ADMINS HVP ── -->
+        <!-- â”€â”€ ADMINS HVP â”€â”€ -->
         <div id="page-admins" class="page">
           <div class="page-header">
             <div>
               <div class="page-title">Administradores HVP</div>
-              <div class="page-sub">Gestión de usuarios del panel administrativo</div>
+              <div class="page-sub">GestiÃ³n de usuarios del panel administrativo</div>
             </div>
             <button class="btn btn-primary" onclick="openNewAdmin()">+ Nuevo admin</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Usuarios del panel</h3>
-              <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">↻ Actualizar</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">â†» Actualizar</button>
             </div>
             <table>
               <thead>
                 <tr>
-                  <th>Código HVP</th>
+                  <th>CÃ³digo HVP</th>
                   <th>Nombre</th>
                   <th>Rol</th>
                   <th>Departamento</th>
-                  <th>Último acceso</th>
+                  <th>Ãšltimo acceso</th>
                   <th>Estado</th>
                   <th>Acciones</th>
                 </tr>
@@ -1183,14 +1204,88 @@
           </div>
         </div>
 
-        <!-- ── CATEGORÍAS ── -->
-        <div id="page-categories" class="page">
+        <!-- â”€â”€ CATEGORÃAS â”€â”€ -->
+        <div id="page-permisos" class="page">
           <div class="page-header">
-            <div class="page-title">Categorías de servicio</div>
+            <div>
+              <div class="page-title">Gestion de Permisos</div>
+              <div class="page-sub">Roles base y permisos personalizados por administrador</div>
+            </div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Categorías activas</h3>
+              <h3>Administradores</h3>
+              <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">Actualizar</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Codigo HVP</th>
+                  <th>Nombre</th>
+                  <th>Rol</th>
+                  <th>Permisos activos</th>
+                  <th>Accion</th>
+                </tr>
+              </thead>
+              <tbody id="permisos-tbody">
+                <tr>
+                  <td colspan="5" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="page-logs" class="page">
+          <div class="page-header">
+            <div>
+              <div class="page-title">Bitacora de Acciones</div>
+              <div class="page-sub">Registro de operaciones realizadas por usuarios HVP</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="loadLogs()">Actualizar</button>
+          </div>
+          <div class="table-card">
+            <div class="table-toolbar">
+              <h3>Ultimas acciones</h3>
+              <input class="search-box" id="log-codigo" placeholder="Filtrar HVP..." onkeydown="if(event.key==='Enter')loadLogs()">
+              <select class="filter" id="log-entidad" onchange="loadLogs()">
+                <option value="">Todas las areas</option>
+                <option value="AdminUser">Admins HVP</option>
+                <option value="Solicitud">Solicitudes</option>
+                <option value="RegistroSolicitud">Registros</option>
+                <option value="Emergencia">Emergencias</option>
+                <option value="Telemedicina">Telemedicina</option>
+                <option value="Category">Categorias</option>
+                <option value="AppAuth">Accesos app</option>
+              </select>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Usuario</th>
+                  <th>Accion</th>
+                  <th>Area</th>
+                  <th>Detalle</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody">
+                <tr>
+                  <td colspan="6" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="page-categories" class="page">
+          <div class="page-header">
+            <div class="page-title">CategorÃ­as de servicio</div>
+          </div>
+          <div class="table-card">
+            <div class="table-toolbar">
+              <h3>CategorÃ­as activas</h3>
             </div>
             <table>
               <thead>
@@ -1198,7 +1293,7 @@
                   <th>Nombre</th>
                   <th>Departamento asignado</th>
                   <th>Estado</th>
-                  <th>Acción</th>
+                  <th>AcciÃ³n</th>
                 </tr>
               </thead>
               <tbody id="cat-tbody">
@@ -1210,11 +1305,11 @@
           </div>
         </div>
 
-        <!-- ── EMERGENCIAS ── -->
+        <!-- â”€â”€ EMERGENCIAS â”€â”€ -->
         <div id="page-emergencias" class="page">
           <div class="page-header">
             <div class="page-title">Alertas de Emergencia</div>
-            <div class="page-sub">Historial de activaciones del botón SOS</div>
+            <div class="page-sub">Historial de activaciones del botÃ³n SOS</div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
@@ -1222,19 +1317,19 @@
               <select class="filter" id="emer-filter" onchange="loadEmergencias()">
                 <option value="">Todas</option>
                 <option value="activa">Activas</option>
-                <option value="en_atencion">En atención</option>
+                <option value="en_atencion">En atenciÃ³n</option>
                 <option value="resuelta">Resueltas</option>
                 <option value="falsa_alarma">Falsa alarma</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadEmergencias()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadEmergencias()">â†»</button>
             </div>
             <table>
               <thead>
                 <tr>
                   <th>ID</th>
                   <th>Miembro</th>
-                  <th>Teléfono</th>
-                  <th>Ubicación</th>
+                  <th>TelÃ©fono</th>
+                  <th>UbicaciÃ³n</th>
                   <th>Fecha</th>
                   <th>Estado</th>
                   <th>Acciones</th>
@@ -1249,15 +1344,15 @@
           </div>
         </div>
 
-        <!-- ── TELEMEDICINA ── -->
+        <!-- â”€â”€ TELEMEDICINA â”€â”€ -->
         <div id="page-telemedicina" class="page">
           <div class="page-header">
             <div class="page-title">Solicitudes de Telemedicina</div>
-            <div class="page-sub">Gestión de citas y consultas médicas</div>
+            <div class="page-sub">GestiÃ³n de citas y consultas mÃ©dicas</div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Consultas médicas</h3>
+              <h3>Consultas mÃ©dicas</h3>
               <select class="filter" id="tele-filter" onchange="loadTelemedicina()">
                 <option value="">Todas</option>
                 <option value="pendiente">Pendientes</option>
@@ -1265,7 +1360,7 @@
                 <option value="completada">Completadas</option>
                 <option value="cancelada">Canceladas</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadTelemedicina()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadTelemedicina()">â†»</button>
             </div>
             <table>
               <thead>
@@ -1274,7 +1369,7 @@
                   <th>Miembro</th>
                   <th>Tipo</th>
                   <th>Fecha deseada</th>
-                  <th>Descripción</th>
+                  <th>DescripciÃ³n</th>
                   <th>Estado</th>
                   <th>Acciones</th>
                 </tr>
@@ -1289,15 +1384,15 @@
         </div>
 
       </div><!-- /content -->
-  </div><!-- /main -->
+    </div><!-- /main -->
   </div><!-- /app -->
 
-  <!-- ── MODAL: Detalle de solicitud ── -->
+  <!-- â”€â”€ MODAL: Detalle de solicitud â”€â”€ -->
   <div id="modal-request" class="overlay">
     <div class="modal">
       <div class="modal-header">
         <span class="modal-title">Detalle de solicitud</span>
-        <button class="close-btn" onclick="closeModal('modal-request')">×</button>
+        <button class="close-btn" onclick="closeModal('modal-request')">Ã—</button>
       </div>
       <div id="modal-req-content"></div>
       <div style="margin-top:20px">
@@ -1310,7 +1405,7 @@
           </select>
         </div>
         <div class="field"><label>Comentario para el miembro</label>
-          <textarea id="admin-comment" placeholder="Escriba aquí un mensaje visible para el miembro..."></textarea>
+          <textarea id="admin-comment" placeholder="Escriba aquÃ­ un mensaje visible para el miembro..."></textarea>
         </div>
       </div>
       <div class="modal-actions">
@@ -1320,21 +1415,21 @@
     </div>
   </div>
 
-  <!-- ── MODAL: Nuevo/editar usuario ── -->
+  <!-- â”€â”€ MODAL: Nuevo/editar usuario â”€â”€ -->
   <div id="modal-user" class="overlay">
     <div class="modal">
       <div class="modal-header">
         <span class="modal-title" id="user-modal-title">Nuevo usuario</span>
-        <button class="close-btn" onclick="closeModal('modal-user')">×</button>
+        <button class="close-btn" onclick="closeModal('modal-user')">Ã—</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
         <div class="field"><label>Nombre</label><input id="u-nombre" type="text" placeholder="Juan"></div>
-        <div class="field"><label>Apellido</label><input id="u-apellido" type="text" placeholder="Pérez"></div>
-        <div class="field"><label>Código HVP</label><input id="u-cedula" type="text" placeholder="000-0000000-0"></div>
-        <div class="field"><label>Contraseña</label>
+        <div class="field"><label>Apellido</label><input id="u-apellido" type="text" placeholder="PÃ©rez"></div>
+        <div class="field"><label>CÃ³digo HVP</label><input id="u-cedula" type="text" placeholder="000-0000000-0"></div>
+        <div class="field"><label>ContraseÃ±a</label>
           <div class="password-wrapper">
-            <input id="login-pin" type="password" placeholder="••••••••" value="Hermandad2024!">
-            <button type="button" class="toggle-password" onclick="togglePassword()" title="Mostrar/Ocultar contraseña">
+            <input id="u-pin" type="password" placeholder="PIN temporal">
+            <button type="button" class="toggle-password" onclick="togglePassword()" title="Mostrar/Ocultar contraseÃ±a">
               <svg id="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1344,13 +1439,13 @@
         </div>
         <div class="field"><label>No. Afiliado</label><input id="u-afiliado" type="text" placeholder="HER-2024-00001">
         </div>
-        <div class="field"><label>Teléfono</label><input id="u-tel" type="text" placeholder="(809) 555-0000"></div>
+        <div class="field"><label>TelÃ©fono</label><input id="u-tel" type="text" placeholder="(809) 555-0000"></div>
         <div class="field" style="grid-column:span 2"><label>Correo</label><input id="u-email" type="email"
             placeholder="nombre@email.com"></div>
         <div class="field"><label>Rango</label><input id="u-rango" type="text" placeholder="Mayor General (R)"></div>
-        <div class="field"><label>Institución origen</label><input id="u-inst" type="text"
-            placeholder="Ejército de Rep. Dom."></div>
-        <div class="field"><label>Condición</label>
+        <div class="field"><label>InstituciÃ³n origen</label><input id="u-inst" type="text"
+            placeholder="EjÃ©rcito de Rep. Dom."></div>
+        <div class="field"><label>CondiciÃ³n</label>
           <select id="u-condicion">
             <option>Pensionado</option>
             <option>Viuda</option>
@@ -1371,36 +1466,294 @@
     </div>
   </div>
 
+  <div id="modal-admin" class="overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="admin-modal-title">Nuevo admin HVP</span>
+        <button class="close-btn" onclick="closeModal('modal-admin')">&times;</button>
+      </div>
+      <input id="a-id" type="hidden">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+        <div class="field"><label>Codigo HVP</label>
+          <div style="display:flex;gap:8px">
+            <input id="a-codigo" type="text" placeholder="Se genera automaticamente">
+            <button class="btn btn-ghost btn-sm" type="button" onclick="suggestAdminCode()">Generar</button>
+          </div>
+        </div>
+        <div class="field"><label>Rol</label><select id="a-rol"></select></div>
+        <div class="field"><label>Nombre</label><input id="a-nombre" type="text" placeholder="Nombre"></div>
+        <div class="field"><label>Apellido</label><input id="a-apellido" type="text" placeholder="Apellido"></div>
+        <div class="field"><label>Telefono</label><input id="a-telefono" type="text" placeholder="(809) 000-0000"></div>
+        <div class="field"><label>Correo</label><input id="a-email" type="email" placeholder="correo@dominio.com"></div>
+        <div class="field" style="grid-column:span 2"><label>Departamento</label><input id="a-departamento" type="text" placeholder="Se asigna por rol si se deja vacio"></div>
+        <div class="field" id="a-password-wrap" style="grid-column:span 2"><label>Contrasena temporal</label><input id="a-password" type="text" placeholder="Se genera automaticamente si se deja vacia"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-admin')">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveAdmin()">Guardar admin</button>
+      </div>
+    </div>
+  </div>
+
+
   <script>
-    // ─────────────────────────────────────────────────────────────────
+    document.write('<script src="' + ((location.protocol === 'file:') ? 'http://localhost:3000' : location.origin) + '/socket.io/socket.io.js"><\/script>');
+  </script>
+
+  <script>
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // CONFIG
-    // ─────────────────────────────────────────────────────────────────
-    // Cambia esta URL por tu backend desplegado
-    const API = 'http://localhost:3000/api';
-    const ADMIN_API = 'http://localhost:3000/api/admin';
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    const API_BASE = (location.protocol === 'file:') ? 'http://localhost:3000' : location.origin;
+    const API = `${API_BASE}/api`;
+    const ADMIN_API = `${API_BASE}/api/admin`;
     let token = localStorage.getItem('herm_token') || null;
     let currentUser = null;
     let allRequests = [];
     let allUsers = [];
+    let allAdmins = [];
+    let allLogs = [];
+    let todosLosRoles = [];
+    let todosLosPermisos = [];
     let currentRequestId = null;
+    const realtimeRefreshTimers = {};
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€ ðŸ”´ WEBSOCKETS: InicializaciÃ³n segura y dinÃ¡mica apuntando al Backend â”€â”€
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ðŸ”´ SISTEMA DE ALARMA PERSISTENTE (Llamada Entrante S.O.S)
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    let sosAudio = null;
+
+    function triggerSOSAlert(datos) {
+      showSOSNotification(datos);
+      // 1. Configurar y reproducir el sonido en bucle
+      if (!sosAudio) {
+        sosAudio = new Audio('../assets/alarma.mp3'); // <-- Pon aquÃ­ tu sonido de llamada entrante
+        sosAudio.loop = true; // Hace que suene sin parar como un telÃ©fono
+      }
+      sosAudio.currentTime = 0;
+      // El catch evita que la app se rompa si el navegador bloquea el audio automÃ¡tico
+      sosAudio.play().catch(e => console.log("El navegador bloqueÃ³ el autoplay del audio."));
+
+      // 2. Crear un modal rojo agresivo que NO desaparece solo
+      let alertBox = document.getElementById('sos-persistent-alert');
+      if (!alertBox) {
+        alertBox = document.createElement('div');
+        alertBox.id = 'sos-persistent-alert';
+        // Estilos CSS inyectados para el modal de alerta
+        alertBox.style.cssText = 'position:fixed;top:30px;left:50%;transform:translateX(-50%);background:var(--red);color:white;padding:24px 32px;border-radius:12px;box-shadow:0 10px 40px rgba(200,16,46,0.6);z-index:9999;display:flex;align-items:center;gap:24px;border: 3px solid white;';
+
+        // AnimaciÃ³n de parpadeo (pulso) para llamar la atenciÃ³n
+        const style = document.createElement('style');
+        style.innerHTML = `@keyframes pulseAlert { 0% { opacity: 1; } 50% { opacity: 0.8; transform: translateX(-50%) scale(1.02); } 100% { opacity: 1; } } #sos-persistent-alert { animation: pulseAlert 1s infinite; }`;
+        document.head.appendChild(style);
+
+        document.body.appendChild(alertBox);
+      }
+
+      // 3. Inyectar los datos del pensionado y el botÃ³n de atender
+      alertBox.innerHTML = `
+        <div>
+          <div style="font-size:28px;font-weight:900;margin-bottom:5px;letter-spacing:1px">ðŸš¨ S.O.S. RECIBIDO ðŸš¨</div>
+          <div style="font-size:16px;opacity:0.9">Emergencia activada por: <b>${datos.nombre}</b></div>
+        </div>
+        <button onclick="stopSOSAlert()" style="background:white;color:var(--red);border:none;padding:14px 24px;border-radius:8px;font-weight:800;cursor:pointer;font-size:15px;text-transform:uppercase;box-shadow:0 4px 10px rgba(0,0,0,0.2)">
+          Atender Alerta
+        </button>
+      `;
+      alertBox.style.display = 'flex';
+    }
+
+    // 4. FunciÃ³n para apagar la alarma
+    function stopSOSAlert() {
+      // Apagar la sirena
+      if (sosAudio) {
+        sosAudio.pause();
+        sosAudio.currentTime = 0;
+      }
+      // Ocultar el cuadro rojo
+      const alertBox = document.getElementById('sos-persistent-alert');
+      if (alertBox) alertBox.style.display = 'none';
+
+      // Forzar al sistema a ir a la pestaÃ±a de emergencias para que vean el mapa
+      goTo('emergencias');
+    }
+
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ðŸ”´ WEBSOCKETS: InicializaciÃ³n segura y dinÃ¡mica
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    let socket = null;
+    if (false && typeof io !== 'undefined') {
+      const serverUrl = API.replace('/api', '');
+      socket = io(serverUrl);
+
+      // 1. ESCUCHAR EMERGENCIAS (Usa la alarma agresiva)
+      socket.on('nueva_emergencia', (datos) => {
+        console.log("ðŸš¨ S.O.S RECIBIDO EN TIEMPO REAL:", datos);
+        if (typeof loadEmergencias === 'function') loadEmergencias();
+        if (typeof loadDashboard === 'function') loadDashboard();
+
+        triggerSOSAlert(datos); // <-- Dispara la sirena y el cuadro rojo
+      });
+
+      // 2. ESCUCHAR TELEMEDICINA (Sutil y silencioso)
+      socket.on('nueva_telemedicina', (datos) => {
+        console.log("ðŸ©º NUEVA TELEMEDICINA:", datos);
+
+        // Refrescar las tablas "detrÃ¡s de escena"
+        if (typeof loadTelemedicina === 'function') loadTelemedicina();
+        if (typeof loadDashboard === 'function') loadDashboard();
+
+        // Mostrar notificaciÃ³n sutil que desaparece sola
+        showToast(`ðŸ©º Nueva cita de ${datos.tipo} solicitada por ${datos.nombre}`);
+      });
+
+      // 3. ESCUCHAR SOLICITUDES GENERALES (Sutil y silencioso)
+      socket.on('nueva_solicitud', (datos) => {
+        console.log("ðŸ“‹ NUEVA SOLICITUD:", datos);
+
+        // Refrescar las tablas "detrÃ¡s de escena"
+        if (typeof loadRequests === 'function') loadRequests();
+        if (typeof loadDashboard === 'function') loadDashboard();
+
+        // Mostrar notificaciÃ³n sutil que desaparece sola
+        showToast(`ðŸ“‹ Nueva solicitud para el departamento de ${datos.departamento}`);
+      });
+
+    } else {
+      // La conexion real se abre despues del login.
+    }
+
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // AUTH
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    function initRealtime() {
+      if (token === 'DEMO_TOKEN' || typeof io === 'undefined') return;
+      if (socket) socket.disconnect();
+
+      socket = io(API_BASE, {
+        auth: { token },
+        transports: ['websocket', 'polling'],
+      });
+
+      socket.on('connect', () => showToast('Panel conectado en tiempo real'));
+      socket.on('connect_error', () => showToast('No se pudo activar el tiempo real'));
+      socket.on('area_actualizada', handleRealtimeAreaUpdate);
+      socket.on('notificacion', handleRealtimeNotification);
+      socket.on('perfil_actualizado', refreshCurrentProfile);
+
+      socket.on('emergencia_creada', datos => triggerSOSAlert(datos));
+      socket.on('nueva_emergencia', datos => {
+        refreshRealtimeArea('emergencias');
+        triggerSOSAlert(datos);
+      });
+      socket.on('nueva_telemedicina', datos => {
+        refreshRealtimeArea('telemedicina');
+        showToast(`Nueva cita de ${datos.tipo} solicitada por ${datos.nombre}`);
+      });
+      socket.on('nueva_solicitud', datos => {
+        refreshRealtimeArea('solicitudes');
+        showToast(`Nueva solicitud para ${datos.departamento}`);
+      });
+    }
+
+    function handleRealtimeAreaUpdate(data = {}) {
+      if (!data.area) return;
+      refreshRealtimeArea(data.area);
+    }
+
+    function refreshRealtimeArea(area) {
+      clearTimeout(realtimeRefreshTimers[area]);
+      realtimeRefreshTimers[area] = setTimeout(() => {
+        if (area === 'solicitudes' && hasPermission('ver_solicitudes')) loadRequests();
+        if (area === 'registros' && hasPermission('ver_registros')) loadRegistros();
+        if (area === 'emergencias' && hasPermission('ver_emergencias')) loadEmergencias();
+        if (area === 'telemedicina' && hasPermission('ver_telemedicina')) loadTelemedicina();
+        if (area === 'usuarios_app' && (hasPermission('ver_miembros') || hasPermission('gestionar_accesos'))) loadUsers();
+      if (area === 'categorias' && hasPermission('gestionar_categorias')) loadCategories();
+      if (area === 'admins' && hasPermission('gestionar_admins')) {
+        loadSistema();
+        loadAdmins();
+      }
+      if (hasPermission('ver_logs') && ['solicitudes', 'registros', 'emergencias', 'telemedicina', 'usuarios_app', 'categorias', 'admins'].includes(area)) {
+        loadLogs();
+      }
+        if (['solicitudes', 'registros', 'emergencias', 'telemedicina', 'usuarios_app'].includes(area)) {
+          loadDashboard();
+        }
+      }, 250);
+    }
+
+    async function refreshCurrentProfile() {
+      try {
+        const res = await apiFetchAdmin('/auth/me');
+        if (!res.ok) return;
+        currentUser = res.data.admin;
+        applyRoleUI();
+        if (currentUser.debecambiarPassword) mostrarCambioPassword();
+      } catch { }
+    }
+
+    function handleRealtimeNotification(n = {}) {
+      if (!n.mensaje || n.tipo === 'critical') return;
+      const title = n.titulo ? `${n.titulo}: ` : '';
+      showToast(`${title}${n.mensaje}`);
+    }
+
+    function unlockSOSAudio() {
+      try {
+        if (!sosAudio) {
+          sosAudio = new Audio('../assets/alarma.mp3');
+          sosAudio.loop = true;
+        }
+        const oldVolume = sosAudio.volume;
+        sosAudio.volume = 0;
+        sosAudio.play().then(() => {
+          sosAudio.pause();
+          sosAudio.currentTime = 0;
+          sosAudio.volume = oldVolume || 1;
+        }).catch(() => {
+          sosAudio.volume = oldVolume || 1;
+        });
+      } catch { }
+    }
+
+    function requestNotificationPermission() {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    }
+
+    function showSOSNotification(datos) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        const n = new Notification('ALERTA SOS - Hermandad SAVET', {
+          body: `${datos.nombre || datos.cedula || 'Miembro'} activo el boton de panico`,
+          requireInteraction: true,
+          tag: `sos-${datos.id || Date.now()}`,
+        });
+        n.onclick = () => {
+          window.focus();
+          stopSOSAlert();
+        };
+      } catch { }
+    }
+
     async function doLogin() {
+      unlockSOSAudio();
       const codigoHVP = document.getElementById('login-cedula').value.trim().toUpperCase();
       const password = document.getElementById('login-pin').value;
       const errEl = document.getElementById('login-error');
       errEl.classList.remove('visible');
 
-      // Validación del formato HVP
+      // ValidaciÃ³n del formato HVP
       if (!codigoHVP.startsWith('HVP-')) {
-        errEl.textContent = 'El código debe tener formato HVP-XXX (ej: HVP-ADMIN)';
+        errEl.textContent = 'El cÃ³digo debe tener formato HVP-XXX (ej: HVP-ADMIN)';
         errEl.classList.add('visible');
         return;
       }
 
-      // MODO DEMO — sin backend, para probar el panel visualmente
+      // MODO DEMO â€” sin backend, para probar el panel visualmente
       if (codigoHVP === 'HVP-ADMIN' && password === 'DEMO') {
         token = 'DEMO_TOKEN';
         currentUser = { nombre: 'Super', apellido: 'Administrador', rol: 'superadmin', codigoHVP: 'HVP-ADMIN' };
@@ -1408,31 +1761,36 @@
         return;
       }
 
-      // LOGIN REAL — llama al backend
+      // LOGIN REAL â€” llama al backend
       try {
         const res = await apiFetchAdmin('/auth/login', 'POST', { codigoHVP, password }, false);
         if (res.ok) {
           token = res.data.token;
           currentUser = res.data.admin;
+          localStorage.setItem('herm_token', token);
           enterApp();
         } else {
-          errEl.textContent = res.message || 'Código o contraseña incorrectos';
+          errEl.textContent = res.message || 'CÃ³digo o contraseÃ±a incorrectos';
           errEl.classList.add('visible');
         }
       } catch {
-        errEl.textContent = 'No se pudo conectar al servidor. Verifique su conexión.';
+        errEl.textContent = 'No se pudo conectar al servidor. Verifique su conexiÃ³n.';
         errEl.classList.add('visible');
       }
     }
 
     function doLogout() {
+      if (socket) { socket.disconnect(); socket = null; }
+      if (sosAudio) { sosAudio.pause(); sosAudio.currentTime = 0; }
       token = null;
+      currentUser = null;
       localStorage.removeItem('herm_token');
+      document.getElementById('change-password-overlay').style.display = 'none';
       document.getElementById('app').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
     }
     function togglePassword() {
-      const input = document.getElementById('login-pin');
+      const input = document.getElementById('u-pin') || document.getElementById('login-pin');
       const icon = document.getElementById('eye-icon');
 
       if (input.type === 'password') {
@@ -1444,28 +1802,126 @@
       }
     }
 
+    function hasPermission(permiso) {
+      if (!currentUser) return false;
+      if (currentUser.rol === 'superadmin') return true;
+      return (currentUser.permisosEfectivos || []).includes(permiso);
+    }
+
+    function setNavVisible(page, visible) {
+      const item = document.querySelector(`.nav-item[onclick*="'${page}'"]`);
+      if (item) item.style.display = visible ? 'flex' : 'none';
+    }
+
+    function applyRoleUI() {
+      setNavVisible('requests', hasPermission('ver_solicitudes'));
+      setNavVisible('users', hasPermission('ver_miembros') || hasPermission('gestionar_accesos'));
+      setNavVisible('registros', hasPermission('ver_registros'));
+      setNavVisible('categories', hasPermission('gestionar_categorias'));
+      setNavVisible('admins', hasPermission('gestionar_admins'));
+      setNavVisible('permisos', hasPermission('gestionar_admins'));
+      setNavVisible('logs', hasPermission('ver_logs'));
+      setNavVisible('emergencias', hasPermission('ver_emergencias'));
+      setNavVisible('telemedicina', hasPermission('ver_telemedicina'));
+    }
+
+    function mostrarCambioPassword() {
+      document.getElementById('change-password-overlay').style.display = 'flex';
+    }
+
+    async function submitCambiarPassword() {
+      const actual = document.getElementById('cp-actual').value;
+      const nueva = document.getElementById('cp-nueva').value;
+      const confirmar = document.getElementById('cp-confirmar').value;
+      const errEl = document.getElementById('cp-error');
+      errEl.style.display = 'none';
+
+      if (!actual || !nueva || !confirmar) {
+        errEl.textContent = 'Todos los campos son requeridos';
+        errEl.style.display = 'block';
+        return;
+      }
+      if (nueva.length < 8) {
+        errEl.textContent = 'La nueva contrasena debe tener al menos 8 caracteres';
+        errEl.style.display = 'block';
+        return;
+      }
+      if (nueva !== confirmar) {
+        errEl.textContent = 'Las contrasenas no coinciden';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      try {
+        const res = await apiFetchAdmin('/auth/cambiar-password', 'POST', {
+          passwordActual: actual,
+          nuevaPassword: nueva,
+        });
+        if (!res.ok) {
+          errEl.textContent = res.message || 'Error al cambiar la contrasena';
+          errEl.style.display = 'block';
+          return;
+        }
+        token = res.data.token;
+        currentUser = res.data.admin;
+        localStorage.setItem('herm_token', token);
+        document.getElementById('change-password-overlay').style.display = 'none';
+        applyRoleUI();
+        if (hasPermission('ver_solicitudes')) loadRequests();
+        if (hasPermission('ver_miembros') || hasPermission('gestionar_accesos')) loadUsers();
+        if (hasPermission('ver_registros')) loadRegistros();
+        if (hasPermission('gestionar_categorias')) loadCategories();
+        if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
+        if (hasPermission('ver_emergencias')) loadEmergencias();
+        if (hasPermission('ver_telemedicina')) loadTelemedicina();
+        if (hasPermission('ver_logs')) loadLogs();
+        initRealtime();
+        showToast('Contrasena actualizada');
+      } catch {
+        errEl.textContent = 'Error de conexion';
+        errEl.style.display = 'block';
+      }
+    }
+
     function enterApp() {
       document.getElementById('login-page').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
       const initials = `${currentUser.nombre[0]}${currentUser.apellido?.[0] || ''}`.toUpperCase();
       document.getElementById('user-initials').textContent = initials;
       const hvpCode = currentUser.codigoHVP || 'HVP-ADMIN';
-      document.getElementById('user-name').textContent = `${hvpCode} · ${currentUser.rol}`;
-      loadDashboard();
-      loadRequests();
-      loadUsers();
-      loadRegistros();
-      loadCategories();
-      loadEmergencias();
-      loadTelemedicina();
+      document.getElementById('user-name').textContent = `${hvpCode} - ${currentUser.rolLabel || currentUser.rol}`;
+      applyRoleUI();
+      requestNotificationPermission();
+      if (currentUser?.debecambiarPassword) {
+        setTimeout(() => mostrarCambioPassword(), 250);
+        resetInactivityTimer();
+        return;
+      }
+      if (!currentUser?.debecambiarPassword) initRealtime();
 
-      // ¡Arrancamos el temporizador de inactividad!
+      if (hasPermission('ver_solicitudes')) {
+        loadRequests();
+      } else {
+        loadDashboard();
+      }
+      if (hasPermission('ver_miembros') || hasPermission('gestionar_accesos')) loadUsers();
+      if (hasPermission('ver_registros')) loadRegistros();
+      if (hasPermission('gestionar_categorias')) loadCategories();
+      if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
+      if (hasPermission('ver_emergencias')) loadEmergencias();
+      if (hasPermission('ver_telemedicina')) loadTelemedicina();
+      if (hasPermission('ver_logs')) loadLogs();
+      if (currentUser?.debecambiarPassword) {
+        setTimeout(() => mostrarCambioPassword(), 250);
+      }
+
+      // Â¡Arrancamos el temporizador de inactividad!
       resetInactivityTimer();
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // API HELPER
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     async function apiFetch(path, method = 'GET', body = null, auth = true) {
       const headers = { 'Content-Type': 'application/json' };
       if (auth && token && token !== 'DEMO_TOKEN') headers['Authorization'] = `Bearer ${token}`;
@@ -1474,36 +1930,46 @@
       if (body) opts.body = JSON.stringify(body);
 
       const res = await fetch(API + path, opts);
-      return res.json();
+      const data = await res.json();
+      if (data.debecambiarPassword) mostrarCambioPassword();
+      return data;
     }
 
-    // ─────────────────────────────────────────────────────────────────
-    // ── Admin API helper ─────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // â”€â”€ Admin API helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     async function apiFetchAdmin(path, method = 'GET', body = null, auth = true) {
       const headers = { 'Content-Type': 'application/json' };
       if (auth && token && token !== 'DEMO_TOKEN') headers['Authorization'] = `Bearer ${token}`;
       const opts = { method, headers };
       if (body) opts.body = JSON.stringify(body);
       const res = await fetch(ADMIN_API + path, opts);
-      return res.json();
+      const data = await res.json();
+      if (data.debecambiarPassword) mostrarCambioPassword();
+      return data;
     }
 
     // NAVIGATION
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const pageTitles = {
       dashboard: 'Dashboard',
       requests: 'Solicitudes',
       users: 'Usuarios',
-      categories: 'Categorías',
+      categories: 'CategorÃ­as',
       registros: 'Solicitudes de Registro',
       admins: 'Administradores HVP',
+      permisos: 'Gestion de Permisos',
       emergencias: 'Emergencias SOS',
-      telemedicina: 'Telemedicina'
+      telemedicina: 'Telemedicina',
+      logs: 'Bitacora'
     };
 
     function goTo(page) {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-      event.currentTarget.classList.add('active');
+      const eventTarget = window.event?.currentTarget;
+      const trigger = eventTarget?.classList?.contains('nav-item')
+        ? eventTarget
+        : document.querySelector(`.nav-item[onclick*="'${page}'"]`);
+      if (trigger) trigger.classList.add('active');
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
       document.getElementById(`page-${page}`).classList.add('active');
       document.getElementById('page-heading').textContent = pageTitles[page] || page;
@@ -1516,34 +1982,34 @@
       else s.classList.toggle('collapsed'), document.getElementById('main').classList.toggle('full');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // MOCK DATA (used when backend not available)
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const MOCK_REQUESTS = [
-      { _id: 'r1', userId: { nombre: 'Juan', apellido: 'Pérez', cedula: '001-0000000-1' }, categoryId: { nombre: 'Médico', departamento: 'Médico y Salud' }, descripcion: 'Necesito cita con cardiólogo.', estado: 'pendiente', departamento: 'Médico y Salud', createdAt: '2026-04-15T10:00:00Z', historial: [{ estado: 'pendiente', comentario: 'Solicitud recibida', fecha: '2026-04-15T10:00:00Z' }] },
-      { _id: 'r2', userId: { nombre: 'María', apellido: 'González', cedula: '002-0000000-2' }, categoryId: { nombre: 'Administrativo', departamento: 'Administrativo' }, descripcion: 'Actualización de datos bancarios cuenta terminada en 4821.', estado: 'en_proceso', departamento: 'Administrativo', createdAt: '2026-04-10T09:00:00Z', comentarioAdmin: 'Estamos verificando su información.', historial: [{ estado: 'pendiente', fecha: '2026-04-10T09:00:00Z' }, { estado: 'en_proceso', comentario: 'Estamos verificando su información.', fecha: '2026-04-11T14:00:00Z' }] },
-      { _id: 'r3', userId: { nombre: 'Pedro', apellido: 'Martínez', cedula: '003-0000000-3' }, categoryId: { nombre: 'Préstamo', departamento: 'Beneficios y Pagos' }, descripcion: 'Solicitud de préstamo por motivo de salud.', estado: 'completado', departamento: 'Beneficios y Pagos', createdAt: '2026-04-01T08:00:00Z', comentarioAdmin: 'Préstamo aprobado. Pase por la oficina.', historial: [{ estado: 'pendiente', fecha: '2026-04-01T08:00:00Z' }, { estado: 'en_proceso', fecha: '2026-04-03T10:00:00Z' }, { estado: 'completado', comentario: 'Préstamo aprobado.', fecha: '2026-04-05T16:00:00Z' }] },
-      { _id: 'r4', userId: { nombre: 'Carmen', apellido: 'Rodríguez', cedula: '004-0000000-4' }, categoryId: { nombre: 'Legal', departamento: 'Legal y Asesoría' }, descripcion: 'Necesito asesoría legal por herencia.', estado: 'rechazado', departamento: 'Legal y Asesoría', createdAt: '2026-03-28T11:00:00Z', comentarioAdmin: 'No aplica para este beneficio. Contacte oficina.', historial: [] },
+      { _id: 'r1', userId: { nombre: 'Juan', apellido: 'PÃ©rez', cedula: '001-0000000-1' }, categoryId: { nombre: 'MÃ©dico', departamento: 'MÃ©dico y Salud' }, descripcion: 'Necesito cita con cardiÃ³logo.', estado: 'pendiente', departamento: 'MÃ©dico y Salud', createdAt: '2026-04-15T10:00:00Z', historial: [{ estado: 'pendiente', comentario: 'Solicitud recibida', fecha: '2026-04-15T10:00:00Z' }] },
+      { _id: 'r2', userId: { nombre: 'MarÃ­a', apellido: 'GonzÃ¡lez', cedula: '002-0000000-2' }, categoryId: { nombre: 'Administrativo', departamento: 'Administrativo' }, descripcion: 'ActualizaciÃ³n de datos bancarios cuenta terminada en 4821.', estado: 'en_proceso', departamento: 'Administrativo', createdAt: '2026-04-10T09:00:00Z', comentarioAdmin: 'Estamos verificando su informaciÃ³n.', historial: [{ estado: 'pendiente', fecha: '2026-04-10T09:00:00Z' }, { estado: 'en_proceso', comentario: 'Estamos verificando su informaciÃ³n.', fecha: '2026-04-11T14:00:00Z' }] },
+      { _id: 'r3', userId: { nombre: 'Pedro', apellido: 'MartÃ­nez', cedula: '003-0000000-3' }, categoryId: { nombre: 'PrÃ©stamo', departamento: 'Beneficios y Pagos' }, descripcion: 'Solicitud de prÃ©stamo por motivo de salud.', estado: 'completado', departamento: 'Beneficios y Pagos', createdAt: '2026-04-01T08:00:00Z', comentarioAdmin: 'PrÃ©stamo aprobado. Pase por la oficina.', historial: [{ estado: 'pendiente', fecha: '2026-04-01T08:00:00Z' }, { estado: 'en_proceso', fecha: '2026-04-03T10:00:00Z' }, { estado: 'completado', comentario: 'PrÃ©stamo aprobado.', fecha: '2026-04-05T16:00:00Z' }] },
+      { _id: 'r4', userId: { nombre: 'Carmen', apellido: 'RodrÃ­guez', cedula: '004-0000000-4' }, categoryId: { nombre: 'Legal', departamento: 'Legal y AsesorÃ­a' }, descripcion: 'Necesito asesorÃ­a legal por herencia.', estado: 'rechazado', departamento: 'Legal y AsesorÃ­a', createdAt: '2026-03-28T11:00:00Z', comentarioAdmin: 'No aplica para este beneficio. Contacte oficina.', historial: [] },
     ];
     const MOCK_USERS = [
-      { _id: 'u1', nombre: 'Juan', apellido: 'Pérez', cedula: '001-0000000-1', noAfiliado: 'HER-2024-00145', rango: 'Mayor General (R)', rol: 'member', activo: true, condicion: 'Pensionado' },
-      { _id: 'u2', nombre: 'María', apellido: 'González', cedula: '002-0000000-2', noAfiliado: 'HER-2024-00089', rango: 'Coronel (R)', rol: 'member', activo: true, condicion: 'Pensionado' },
+      { _id: 'u1', nombre: 'Juan', apellido: 'PÃ©rez', cedula: '001-0000000-1', noAfiliado: 'HER-2024-00145', rango: 'Mayor General (R)', rol: 'member', activo: true, condicion: 'Pensionado' },
+      { _id: 'u2', nombre: 'MarÃ­a', apellido: 'GonzÃ¡lez', cedula: '002-0000000-2', noAfiliado: 'HER-2024-00089', rango: 'Coronel (R)', rol: 'member', activo: true, condicion: 'Pensionado' },
       { _id: 'u3', nombre: 'Admin', apellido: 'Sistema', cedula: '000-0000000-0', noAfiliado: '', rango: '', rol: 'superadmin', activo: true },
     ];
     const MOCK_CATS = [
-      { nombre: 'Médico', departamento: 'Médico y Salud', activo: true },
-      { nombre: 'Dental', departamento: 'Médico y Salud', activo: true },
-      { nombre: 'Seguro SENASA', departamento: 'Médico y Salud', activo: true },
-      { nombre: 'Legal', departamento: 'Legal y Asesoría', activo: true },
+      { nombre: 'MÃ©dico', departamento: 'MÃ©dico y Salud', activo: true },
+      { nombre: 'Dental', departamento: 'MÃ©dico y Salud', activo: true },
+      { nombre: 'Seguro SENASA', departamento: 'MÃ©dico y Salud', activo: true },
+      { nombre: 'Legal', departamento: 'Legal y AsesorÃ­a', activo: true },
       { nombre: 'Administrativo', departamento: 'Administrativo', activo: true },
-      { nombre: 'Préstamo', departamento: 'Beneficios y Pagos', activo: true },
+      { nombre: 'PrÃ©stamo', departamento: 'Beneficios y Pagos', activo: true },
       { nombre: 'Carnet', departamento: 'Administrativo', activo: true },
       { nombre: 'Otro', departamento: 'Soporte General', activo: true },
     ];
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // DASHBOARD
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     async function loadDashboard() {
       let requests = allRequests.length ? allRequests : MOCK_REQUESTS;
       const counts = { pendiente: 0, en_proceso: 0, completado: 0, rechazado: 0 };
@@ -1560,8 +2026,8 @@
       const tbody = document.getElementById('recent-tbody');
       const recent = [...requests].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
       tbody.innerHTML = recent.map(r => {
-        const rid = r.id || r._id || '—';
-        const nom = r.miembro?.nombre || r.userId?.nombre || '—';
+        const rid = r.id || r._id || 'â€”';
+        const nom = r.miembro?.nombre || r.userId?.nombre || 'â€”';
         const apell = r.miembro?.apellido || r.userId?.apellido || '';
         const ced = r.cedulaUsuario || r.userId?.cedula || '';
         const cat = r.categoria?.nombre || r.categoryId?.nombre || r.departamento;
@@ -1578,9 +2044,9 @@
       }).join('');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // REQUESTS
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     async function loadRequests() {
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/requests');
@@ -1613,12 +2079,12 @@
 
       tbody.innerHTML = data.map(r => {
         // Soporta formato real (PostgreSQL) y mock (MongoDB)
-        const rid = r.id || r._id || '—';
+        const rid = r.id || r._id || 'â€”';
         const ridStr = String(rid).padStart(4, '0');
-        const nombre = r.miembro?.nombre || r.userId?.nombre || '—';
+        const nombre = r.miembro?.nombre || r.userId?.nombre || 'â€”';
         const apell = r.miembro?.apellido || r.userId?.apellido || '';
         const cedula = r.cedulaUsuario || r.userId?.cedula || '';
-        const catNom = r.categoria?.nombre || r.categoryId?.nombre || '—';
+        const catNom = r.categoria?.nombre || r.categoryId?.nombre || 'â€”';
         const fecha = r.created_at || r.createdAt;
 
         return `
@@ -1653,20 +2119,20 @@
     </div>`).join('') || '<p style="color:var(--g400);font-size:13px">Sin historial</p>';
 
       // Extraemos los datos con seguridad
-      const mNombre = r.miembro?.nombre || r.userId?.nombre || '—';
+      const mNombre = r.miembro?.nombre || r.userId?.nombre || 'â€”';
       const mApell = r.miembro?.apellido || r.userId?.apellido || '';
-      const mCedula = r.cedulaUsuario || r.userId?.cedula || '—';
-      const catNom = r.categoria?.nombre || r.categoryId?.nombre || '—';
+      const mCedula = r.cedulaUsuario || r.userId?.cedula || 'â€”';
+      const catNom = r.categoria?.nombre || r.categoryId?.nombre || 'â€”';
 
       document.getElementById('modal-req-content').innerHTML = `
     <div class="detail-grid">
       <div class="detail-row"><div class="detail-key">Miembro</div><div class="detail-val">${mNombre} ${mApell}</div></div>
-      <div class="detail-row"><div class="detail-key">Cédula</div><div class="detail-val">${mCedula}</div></div>
-      <div class="detail-row"><div class="detail-key">Categoría</div><div class="detail-val">${catNom}</div></div>
+      <div class="detail-row"><div class="detail-key">CÃ©dula</div><div class="detail-val">${mCedula}</div></div>
+      <div class="detail-row"><div class="detail-key">CategorÃ­a</div><div class="detail-val">${catNom}</div></div>
       <div class="detail-row"><div class="detail-key">Departamento</div><div class="detail-val">${r.departamento}</div></div>
     </div>
     <div class="detail-row" style="margin-bottom:16px">
-      <div class="detail-key">Descripción</div>
+      <div class="detail-key">DescripciÃ³n</div>
       <div class="detail-val" style="margin-top:4px; line-height:1.5; white-space:pre-wrap;">${r.descripcion}</div>
     </div>
     <div style="font-size:13px;font-weight:600;color:var(--g600);margin-bottom:8px;text-transform:uppercase;letter-spacing:.3px">Historial</div>
@@ -1677,13 +2143,13 @@
 
     async function saveStatus() {
       const estado = document.getElementById('new-status').value;
-      const comentario = document.getElementById('admin-comment').value.trim(); // .trim() evita que engañen al sistema con espacios en blanco
+      const comentario = document.getElementById('admin-comment').value.trim(); // .trim() evita que engaÃ±en al sistema con espacios en blanco
 
-      // ── VALIDACIÓN DE COMENTARIO OBLIGATORIO ──
+      // â”€â”€ VALIDACIÃ“N DE COMENTARIO OBLIGATORIO â”€â”€
       if ((estado === 'completado' || estado === 'rechazado') && comentario === '') {
         showToast('Debe escribir un comentario al completar o rechazar la solicitud');
         document.getElementById('admin-comment').focus(); // Resalta el cuadro de texto
-        return; // Detiene la ejecución para no guardar en la base de datos
+        return; // Detiene la ejecuciÃ³n para no guardar en la base de datos
       }
 
       try {
@@ -1704,12 +2170,12 @@
       showToast('Estado actualizado exitosamente');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // USERS
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     async function loadUsers() {
       try {
-        const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/Admin/users');
+        const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/app-users');
         if (res.ok) allUsers = res.data.users;
         else allUsers = MOCK_USERS;
       } catch { allUsers = MOCK_USERS; }
@@ -1740,11 +2206,12 @@
           const nom = u.nombre || u.miembro?.nombre || 'Usuario';
           const apell = u.apellido || u.miembro?.apellido || '';
           const email = u.email || u.miembro?.email || '';
-          const cedula = u.cedula || u.cedulaUsuario || '—';
-          const afiliado = u.noAfiliado || u.miembro?.noAfiliado || '—';
-          const rango = u.rango || u.miembro?.rango || '—';
+          const toggleKey = encodeURIComponent(u.cedula || u.cedulaUsuario || uid);
+          const cedula = u.cedula || u.cedulaUsuario || 'â€”';
+          const afiliado = u.noAfiliado || u.miembro?.noAfiliado || 'â€”';
+          const rango = u.rango || u.miembro?.rango || 'â€”';
 
-          // 2. Prevenimos el error del avatar si el nombre viene vacío
+          // 2. Prevenimos el error del avatar si el nombre viene vacÃ­o
           const inicialN = (nom && nom.length > 0) ? nom[0].toUpperCase() : 'U';
           const inicialA = (apell && apell.length > 0) ? apell[0].toUpperCase() : '';
 
@@ -1763,7 +2230,7 @@
           <td>${pillHTML(u.activo ? 'activo' : 'inactivo')}</td>
           <td>
             <button class="btn btn-ghost btn-sm" onclick="openEditUser('${uid}')">Editar</button>
-            <button class="btn btn-sm" style="color:${u.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleUser('${uid}')">${u.activo ? 'Desactivar' : 'Activar'}</button>
+            <button class="btn btn-sm" style="color:${u.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleUser('${toggleKey}')">${u.activo ? 'Desactivar' : 'Activar'}</button>
           </td>
         </tr>`;
         }).join('');
@@ -1814,7 +2281,10 @@
         rol: document.getElementById('u-rol').value,
       };
       try {
-        await apiFetch('/users', 'POST', data);
+        await apiFetchAdmin(`/members/${encodeURIComponent(data.cedula)}/grant-access`, 'POST', {
+          pin: data.pin,
+          rol: data.rol,
+        });
       } catch { }
       closeModal('modal-user');
       await loadUsers();
@@ -1823,26 +2293,249 @@
 
     async function toggleUser(id) {
       try {
-        await apiFetch(`/users/${id}/toggle`, 'PATCH');
+        await apiFetchAdmin(`/app-users/${id}/toggle`, 'PATCH');
       } catch (e) {
         console.log("Error en API:", e);
       }
 
-      const uid = String(id);
-      const u = (allUsers.length ? allUsers : MOCK_USERS).find(x => String(x.id) === uid || String(x._id) === uid);
+      const uid = decodeURIComponent(String(id));
+      const u = (allUsers.length ? allUsers : MOCK_USERS).find(x =>
+        String(x.id) === uid || String(x._id) === uid || String(x.cedula) === uid || String(x.cedulaUsuario) === uid
+      );
       if (u) u.activo = !u.activo;
 
       renderUsers(allUsers.length ? allUsers : MOCK_USERS);
       showToast('Estado de cuenta actualizado');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // CATEGORIES
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    async function loadSistema() {
+      try {
+        const [rolesRes, permisosRes] = await Promise.all([
+          apiFetchAdmin('/sistema/roles'),
+          apiFetchAdmin('/sistema/permisos'),
+        ]);
+        if (rolesRes.ok) todosLosRoles = rolesRes.data.roles || [];
+        if (permisosRes.ok) todosLosPermisos = permisosRes.data.permisos || [];
+        renderRoleOptions();
+      } catch { }
+    }
+
+    function renderRoleOptions() {
+      const select = document.getElementById('a-rol');
+      if (!select) return;
+      const roles = todosLosRoles.length ? todosLosRoles : [
+        { key: 'superadmin', label: 'Superadmin' },
+        { key: 'coordinador_medico', label: 'Coordinador Medico' },
+        { key: 'coordinador_legal', label: 'Coordinador Legal' },
+        { key: 'coordinador_administrativo', label: 'Coordinador Administrativo' },
+        { key: 'coordinador_beneficios', label: 'Coordinador Beneficios' },
+        { key: 'soporte', label: 'Soporte' },
+      ];
+      select.innerHTML = roles.map(r => `<option value="${r.key}">${r.label}</option>`).join('');
+    }
+
+    async function loadAdmins() {
+      try {
+        const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/users');
+        allAdmins = res.ok ? (res.data.admins || []) : [];
+      } catch {
+        allAdmins = [];
+      }
+      renderAdmins(allAdmins);
+      renderPermisosTabla();
+    }
+
+    function renderAdmins(data) {
+      const tbody = document.getElementById('admins-tbody');
+      if (!tbody) return;
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay administradores</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(a => `
+        <tr>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${a.codigoHVP}</td>
+          <td><div class="td-name">${a.nombre} ${a.apellido}</div><div class="td-sub">${a.email || ''}</div></td>
+          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${a.rolLabel || a.rol}</span></td>
+          <td style="font-size:12px;color:var(--g600)">${a.departamento || 'Todos'}</td>
+          <td style="font-size:12px;color:var(--g600)">${fmtDate(a.ultimoAcceso)}</td>
+          <td>${pillHTML(a.activo ? 'activo' : 'inactivo')}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="openEditAdmin(${a.id})">Editar</button>
+            <button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Permisos</button>
+            ${a.codigoHVP !== 'HVP-ADMIN' ? `<button class="btn btn-sm" style="color:${a.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleAdmin(${a.id})">${a.activo ? 'Desactivar' : 'Activar'}</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPermisosTabla() {
+      const tbody = document.getElementById('permisos-tbody');
+      if (!tbody) return;
+      if (!allAdmins.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">No hay administradores</td></tr>';
+        return;
+      }
+      tbody.innerHTML = allAdmins.map(a => `
+        <tr>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${a.codigoHVP}</td>
+          <td>${a.nombre} ${a.apellido}</td>
+          <td>${a.rolLabel || a.rol}</td>
+          <td>${(a.permisosEfectivos || []).length}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Editar permisos</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function openNewAdmin() {
+      renderRoleOptions();
+      document.getElementById('admin-modal-title').textContent = 'Nuevo admin HVP';
+      document.getElementById('a-id').value = '';
+      ['a-codigo', 'a-nombre', 'a-apellido', 'a-telefono', 'a-email', 'a-departamento', 'a-password'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('a-codigo').disabled = false;
+      document.getElementById('a-password-wrap').style.display = 'block';
+      document.getElementById('modal-admin').classList.add('open');
+    }
+
+    async function suggestAdminCode() {
+      const params = new URLSearchParams({
+        nombre: document.getElementById('a-nombre').value.trim(),
+        apellido: document.getElementById('a-apellido').value.trim(),
+        rol: document.getElementById('a-rol').value,
+        departamento: document.getElementById('a-departamento').value.trim(),
+      });
+      try {
+        const res = await apiFetchAdmin(`/users/sugerir-codigo?${params.toString()}`);
+        if (res.ok) document.getElementById('a-codigo').value = res.data.codigoHVP;
+        else showToast(res.message || 'No se pudo generar el codigo');
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    function openEditAdmin(id) {
+      const a = allAdmins.find(x => x.id === id);
+      if (!a) return;
+      renderRoleOptions();
+      document.getElementById('admin-modal-title').textContent = `Editar ${a.codigoHVP}`;
+      document.getElementById('a-id').value = a.id;
+      document.getElementById('a-codigo').value = a.codigoHVP;
+      document.getElementById('a-codigo').disabled = true;
+      document.getElementById('a-nombre').value = a.nombre || '';
+      document.getElementById('a-apellido').value = a.apellido || '';
+      document.getElementById('a-telefono').value = a.telefono || '';
+      document.getElementById('a-email').value = a.email || '';
+      document.getElementById('a-departamento').value = a.departamento || '';
+      document.getElementById('a-rol').value = a.rol;
+      document.getElementById('a-password').value = '';
+      document.getElementById('a-password-wrap').style.display = 'none';
+      document.getElementById('modal-admin').classList.add('open');
+    }
+
+    async function saveAdmin() {
+      const id = document.getElementById('a-id').value;
+      const data = {
+        codigoHVP: document.getElementById('a-codigo').value.trim().toUpperCase() || undefined,
+        nombre: document.getElementById('a-nombre').value.trim(),
+        apellido: document.getElementById('a-apellido').value.trim(),
+        telefono: document.getElementById('a-telefono').value.trim(),
+        email: document.getElementById('a-email').value.trim(),
+        departamento: document.getElementById('a-departamento').value.trim() || null,
+        rol: document.getElementById('a-rol').value,
+      };
+      if (!id) data.passwordTemporal = document.getElementById('a-password').value.trim() || undefined;
+      try {
+        const res = id
+          ? await apiFetchAdmin(`/users/${id}`, 'PUT', data)
+          : await apiFetchAdmin('/users', 'POST', data);
+        if (!res.ok) return showToast(res.message || 'No se pudo guardar');
+        closeModal('modal-admin');
+        await loadAdmins();
+        showToast(id ? 'Admin actualizado' : 'Admin creado con contrasena temporal');
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    async function toggleAdmin(id) {
+      try {
+        const res = await apiFetchAdmin(`/users/${id}/toggle`, 'PATCH');
+        if (!res.ok) return showToast(res.message || 'No se pudo cambiar el estado');
+        await loadAdmins();
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    function abrirEditorPermisos(adminId) {
+      const a = allAdmins.find(x => x.id === adminId);
+      if (!a) return;
+      let modal = document.getElementById('modal-permisos');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-permisos';
+        modal.className = 'overlay';
+        document.body.appendChild(modal);
+      }
+      const rolBase = (todosLosRoles.find(r => r.key === a.rol) || {}).permisos || [];
+      const efectivos = a.permisosEfectivos || [];
+      const agregados = a.permisosAgregados || [];
+      const rows = todosLosPermisos.map(p => {
+        const activo = efectivos.includes(p.valor);
+        const origen = rolBase.includes(p.valor) ? 'Rol' : (agregados.includes(p.valor) ? 'Extra' : '');
+        return `<tr>
+          <td style="font-size:13px;padding:8px 12px">${p.label}</td>
+          <td style="text-align:center;padding:8px">${origen}</td>
+          <td style="text-align:center;padding:8px"><input type="checkbox" class="perm-check" data-permiso="${p.valor}" ${activo ? 'checked' : ''}></td>
+        </tr>`;
+      }).join('');
+      modal.innerHTML = `
+        <div class="modal" style="max-width:620px">
+          <div class="modal-header">
+            <span class="modal-title">Permisos - ${a.codigoHVP}</span>
+            <button class="close-btn" onclick="closeModal('modal-permisos')">&times;</button>
+          </div>
+          <p style="font-size:13px;color:var(--g600);margin-bottom:14px">Rol base: <strong>${a.rolLabel || a.rol}</strong>. Puede agregar o quitar funciones para este perfil.</p>
+          <table style="width:100%">
+            <thead><tr><th>Permiso</th><th>Origen</th><th>Activo</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('modal-permisos')">Cancelar</button>
+            <button class="btn btn-primary" onclick="guardarPermisos(${adminId})">Guardar cambios</button>
+          </div>
+        </div>`;
+      modal.classList.add('open');
+      modal.onclick = e => { if (e.target === modal) modal.classList.remove('open'); };
+    }
+
+    async function guardarPermisos(adminId) {
+      const a = allAdmins.find(x => x.id === adminId);
+      if (!a) return;
+      const rolBase = (todosLosRoles.find(r => r.key === a.rol) || {}).permisos || [];
+      const checks = [...document.querySelectorAll('.perm-check')];
+      const activos = checks.filter(c => c.checked).map(c => c.dataset.permiso);
+      const inactivos = checks.filter(c => !c.checked).map(c => c.dataset.permiso);
+      const permisosAgregados = activos.filter(p => !rolBase.includes(p));
+      const permisosRemovidos = inactivos.filter(p => rolBase.includes(p));
+      try {
+        const res = await apiFetchAdmin(`/users/${adminId}/permisos`, 'PUT', { permisosAgregados, permisosRemovidos });
+        if (!res.ok) return showToast(res.message || 'No se pudieron guardar los permisos');
+        closeModal('modal-permisos');
+        await loadAdmins();
+        showToast('Permisos actualizados');
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
     async function loadCategories() {
       let cats = MOCK_CATS;
       try {
-        const res = await apiFetch('/categories');
+        const res = await apiFetchAdmin('/categories');
         if (res.ok) cats = res.data.categories;
       } catch { }
 
@@ -1859,17 +2552,67 @@
     </tr>`).join('');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // HELPERS
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    async function toggleCategory(id) {
+      try {
+        const res = await apiFetchAdmin(`/categories/${id}/toggle`, 'PATCH');
+        if (!res.ok) return showToast(res.message || 'No se pudo actualizar la categoria');
+        await loadCategories();
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    async function loadLogs() {
+      if (!hasPermission('ver_logs')) return;
+      const codigo = document.getElementById('log-codigo')?.value.trim() || '';
+      const entidad = document.getElementById('log-entidad')?.value || '';
+      const params = new URLSearchParams({ limit: '120' });
+      if (codigo) params.set('codigoHVP', codigo);
+      if (entidad) params.set('entidad', entidad);
+
+      try {
+        const res = await apiFetchAdmin(`/logs?${params.toString()}`);
+        allLogs = res.ok ? (res.data.logs || []) : [];
+      } catch {
+        allLogs = [];
+      }
+      renderLogs(allLogs);
+    }
+
+    function renderLogs(data) {
+      const tbody = document.getElementById('logs-tbody');
+      if (!tbody) return;
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No hay acciones registradas</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(log => `
+        <tr>
+          <td style="font-size:12px;color:var(--g600)">${fmtDate(log.creadaEn)}</td>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${log.codigoHVP || 'SISTEMA'}</td>
+          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${log.accion}</span></td>
+          <td style="font-size:13px">${log.entidad || '-'}</td>
+          <td style="font-size:13px">${log.descripcion || '-'}</td>
+          <td style="font-size:12px;color:var(--g600)">${log.ip || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
     function pillHTML(estado) {
-      const labels = { pendiente: 'Pendiente', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado', activo: 'Activo', inactivo: 'Inactivo', member: 'Miembro', admin: 'Admin', superadmin: 'Superadmin' };
+      const labels = { pendiente: 'Pendiente', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado', activa: 'Activa', resuelta: 'Resuelta', falsa_alarma: 'Falsa alarma', confirmado: 'Confirmado', activo: 'Activo', inactivo: 'Inactivo', member: 'Miembro', admin: 'Admin', superadmin: 'Superadmin', coordinador_medico: 'Coord. Medico', coordinador_legal: 'Coord. Legal', coordinador_administrativo: 'Coord. Administrativo', coordinador_beneficios: 'Coord. Beneficios', soporte: 'Soporte' };
       return `<span class="pill ${estado}">${labels[estado] || estado}</span>`;
     }
     function pilLabel(e) { return { pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado' }[e] || e; }
-    function fmtDate(d) { if (!d) return '—'; return new Date(d).toLocaleDateString('es-DO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit',   // Agrega la hora
-    minute: '2-digit', // Agrega los minutos
-    hour12: true }); }
+    function fmtDate(d) {
+      if (!d) return 'â€”'; return new Date(d).toLocaleDateString('es-DO', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit',   // Agrega la hora
+        minute: '2-digit', // Agrega los minutos
+        hour12: true
+      });
+    }
 
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
@@ -1882,135 +2625,146 @@
       toastTimer = setTimeout(() => t.style.opacity = '0', 3000);
     }
 
-    // Auto-login si ya hay token
-    if (token && token !== 'DEMO_TOKEN') {
-      currentUser = { nombre: 'Admin', apellido: '', rol: 'admin' };
-      enterApp();
-    } else if (token === 'DEMO_TOKEN') {
-      currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin' };
-      enterApp();
+    async function restoreSession() {
+      if (!token) return;
+      if (token === 'DEMO_TOKEN') {
+        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['gestionar_admins', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'gestionar_accesos', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'gestionar_categorias'] };
+        enterApp();
+        return;
+      }
+      try {
+        const res = await apiFetchAdmin('/auth/me');
+        if (!res.ok) throw new Error(res.message);
+        currentUser = res.data.admin;
+        enterApp();
+      } catch {
+        token = null;
+        localStorage.removeItem('herm_token');
+      }
     }
-    
-    // ================================================================
-// EMERGENCIAS
-// ================================================================
-async function loadEmergencias() {
-  const estado = document.getElementById('emer-filter')?.value || '';
-  try {
-    const res = await apiFetch(`/emergencias${estado ? '?estado='+estado : ''}`);
-    if (res.ok) renderEmergencias(res.data.alertas || []);
-    else renderEmergencias([]);
-  } catch { renderEmergencias([]); }
-}
 
-function renderEmergencias(data) {
-  const tbody = document.getElementById('emer-tbody');
-  const activas = data.filter(e => e.estado === 'activa').length;
-  document.getElementById('emer-count').textContent = activas || '';
-  if (!data.length) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay alertas</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = data.map(e => `
-    <tr style="${e.estado==='activa'?'background:var(--red-l)':''}">
-      <td style="font-family:monospace;color:var(--g400)">#${String(e.id).padStart(4,'0')}</td>
+    restoreSession();
+
+    // ================================================================
+    // EMERGENCIAS
+    // ================================================================
+    async function loadEmergencias() {
+      const estado = document.getElementById('emer-filter')?.value || '';
+      try {
+        const res = await apiFetch(`/emergencias${estado ? '?estado=' + estado : ''}`);
+        if (res.ok) renderEmergencias(res.data.alertas || []);
+        else renderEmergencias([]);
+      } catch { renderEmergencias([]); }
+    }
+
+    function renderEmergencias(data) {
+      const tbody = document.getElementById('emer-tbody');
+      const activas = data.filter(e => e.estado === 'activa').length;
+      document.getElementById('emer-count').textContent = activas || '';
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay alertas</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.map(e => `
+    <tr style="${e.estado === 'activa' ? 'background:var(--red-l)' : ''}">
+      <td style="font-family:monospace;color:var(--g400)">#${String(e.id).padStart(4, '0')}</td>
       <td><div class="td-name">${e.nombre}</div><div class="td-sub">${e.cedula}</div></td>
-      <td style="font-size:13px">${e.telefono||'—'}</td>
+      <td style="font-size:13px">${e.telefono || 'â€”'}</td>
       <td>
-        ${e.latitud && e.latitud !== 0 
-          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">📍 Ver en mapa</a>`
+        ${e.latitud && e.latitud !== 0
+          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">ðŸ“ Ver en mapa</a>`
           : `<span style="color:var(--g400);font-size:12px">Sin GPS</span>`}
       </td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(e.creadaEn)}</td>
       <td>${pillHTML(e.estado)}</td>
       <td>
         ${e.estado !== 'resuelta' && e.estado !== 'falsa_alarma' ? `
-          <select onchange="resolverEmergencia(${e.id}, this.value)" 
+          <select onchange="resolverEmergencia(${e.id}, this.value)"
             style="padding:4px 8px;border:1px solid var(--g200);border-radius:6px;font-size:12px;cursor:pointer">
             <option value="">Actualizar...</option>
-            <option value="en_atencion">En atención</option>
+            <option value="en_atencion">En atenciÃ³n</option>
             <option value="resuelta">Resuelta</option>
             <option value="falsa_alarma">Falsa alarma</option>
-          </select>` : 
-          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor||'—'}</span>`}
+          </select>` :
+          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor || 'â€”'}</span>`}
       </td>
     </tr>`).join('');
-}
+    }
 
-async function resolverEmergencia(id, estado) {
-  if (!estado) return;
-  const notas = estado === 'resuelta' 
-    ? prompt('Notas de resolución (opcional):') 
-    : '';
-  try {
-    const res = await apiFetch(`/emergencias/${id}/resolver`, 'PUT', { estado, notas: notas||'' });
-    if (res.ok) { await loadEmergencias(); showToast(`Alerta actualizada: ${estado}`); }
-    else showToast(res.message || 'Error');
-  } catch { showToast('Error de conexión'); }
-}
+    async function resolverEmergencia(id, estado) {
+      if (!estado) return;
+      const notas = estado === 'resuelta'
+        ? prompt('Notas de resoluciÃ³n (opcional):')
+        : '';
+      try {
+        const res = await apiFetch(`/emergencias/${id}/resolver`, 'PUT', { estado, notas: notas || '' });
+        if (res.ok) { await loadEmergencias(); showToast(`Alerta actualizada: ${estado}`); }
+        else showToast(res.message || 'Error');
+      } catch { showToast('Error de conexiÃ³n'); }
+    }
 
-// ================================================================
-// TELEMEDICINA
-// ================================================================
-async function loadTelemedicina() {
-  const estado = document.getElementById('tele-filter')?.value || '';
-  try {
-    const res = await apiFetch(`/telemedicina/admin${estado ? '?estado='+estado : ''}`);
-    if (res.ok) renderTelemedicina(res.data.consultas || []);
-    else renderTelemedicina([]);
-  } catch { renderTelemedicina([]); }
-}
+    // ================================================================
+    // TELEMEDICINA
+    // ================================================================
+    async function loadTelemedicina() {
+      const estado = document.getElementById('tele-filter')?.value || '';
+      try {
+        const res = await apiFetch(`/telemedicina/admin${estado ? '?estado=' + estado : ''}`);
+        if (res.ok) renderTelemedicina(res.data.consultas || []);
+        else renderTelemedicina([]);
+      } catch { renderTelemedicina([]); }
+    }
 
-function renderTelemedicina(data) {
-  const tbody = document.getElementById('tele-tbody');
-  const pendientes = data.filter(t => t.estado === 'pendiente').length;
-  document.getElementById('tele-count').textContent = pendientes || '';
-  if (!data.length) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay consultas</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = data.map(t => `
+    function renderTelemedicina(data) {
+      const tbody = document.getElementById('tele-tbody');
+      const pendientes = data.filter(t => t.estado === 'pendiente').length;
+      document.getElementById('tele-count').textContent = pendientes || '';
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay consultas</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.map(t => `
     <tr>
-      <td style="font-family:monospace;color:var(--g400)">#${String(t.id).padStart(4,'0')}</td>
+      <td style="font-family:monospace;color:var(--g400)">#${String(t.id).padStart(4, '0')}</td>
       <td><div class="td-name">${t.nombre}</div><div class="td-sub">${t.cedula}</div></td>
-      <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${t.tipoConsulta||t.tipo_consulta}</span></td>
-      <td style="font-size:13px">${t.fechaDeseada||t.fecha_deseada||'—'}</td>
+      <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${t.tipoConsulta || t.tipo_consulta}</span></td>
+      <td style="font-size:13px">${t.fechaDeseada || t.fecha_deseada || 'â€”'}</td>
       <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.descripcion}">${t.descripcion}</td>
       <td>${pillHTML(t.estado)}</td>
       <td>
         ${t.estado === 'pendiente' ? `
           <button class="btn btn-primary btn-sm" onclick="confirmarConsulta(${t.id})">Confirmar</button>
           <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado||t.medico_asignado||'—'}</span>`}
+        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado || t.medico_asignado || 'â€”'}</span>`}
       </td>
     </tr>`).join('');
-}
+    }
 
-async function confirmarConsulta(id) {
-  const medico = prompt('Médico o especialista asignado:');
-  if (!medico) return;
-  const hora   = prompt('Hora confirmada (ej: 10:30 AM):');
-  const link   = prompt('Link de videollamada (opcional, dejar vacío si no aplica):');
-  try {
-    const res = await apiFetch(`/telemedicina/${id}`, 'PUT', {
-      estado: 'confirmada',
-      medicoAsignado: medico,
-      horaConfirmada: hora || null,
-      linkConsulta:   link || null,
-    });
-    if (res.ok) { await loadTelemedicina(); showToast('Consulta confirmada'); }
-    else showToast(res.message || 'Error');
-  } catch { showToast('Error de conexión'); }
-}
+    async function confirmarConsulta(id) {
+      const medico = prompt('MÃ©dico o especialista asignado:');
+      if (!medico) return;
+      const hora = prompt('Hora confirmada (ej: 10:30 AM):');
+      const link = prompt('Link de videollamada (opcional, dejar vacÃ­o si no aplica):');
+      try {
+        const res = await apiFetch(`/telemedicina/${id}`, 'PUT', {
+          estado: 'confirmada',
+          medicoAsignado: medico,
+          horaConfirmada: hora || null,
+          linkConsulta: link || null,
+        });
+        if (res.ok) { await loadTelemedicina(); showToast('Consulta confirmada'); }
+        else showToast(res.message || 'Error');
+      } catch { showToast('Error de conexiÃ³n'); }
+    }
 
-async function cancelarConsulta(id) {
-  if (!confirm('¿Cancelar esta solicitud?')) return;
-  try {
-    const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'cancelada' });
-    if (res.ok) { await loadTelemedicina(); showToast('Consulta cancelada'); }
-    else showToast(res.message || 'Error');
-  } catch { showToast('Error de conexión'); }
-}
+    async function cancelarConsulta(id) {
+      if (!confirm('Â¿Cancelar esta solicitud?')) return;
+      try {
+        const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'cancelada' });
+        if (res.ok) { await loadTelemedicina(); showToast('Consulta cancelada'); }
+        else showToast(res.message || 'Error');
+      } catch { showToast('Error de conexiÃ³n'); }
+    }
 
     // Cerrar modal al hacer click fuera
     document.querySelectorAll('.overlay').forEach(o => {
@@ -2020,34 +2774,34 @@ async function cancelarConsulta(id) {
     // Enter en login
     document.getElementById('login-pin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // AUTO-LOGOUT POR INACTIVIDAD (SEGURIDAD)
-    // ─────────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let inactivityTimer;
-    const MINUTOS_INACTIVIDAD = 15; // Tiempo límite
+    const MINUTOS_INACTIVIDAD = 15; // Tiempo lÃ­mite
     const TIME_LIMIT = MINUTOS_INACTIVIDAD * 60 * 1000; // Convertido a milisegundos
 
     function resetInactivityTimer() {
       clearTimeout(inactivityTimer);
 
-      // Solo iniciamos la cuenta regresiva si el usuario está logueado 
-      // (es decir, si el panel principal 'app' está visible)
+      // Solo iniciamos la cuenta regresiva si el usuario estÃ¡ logueado
+      // (es decir, si el panel principal 'app' estÃ¡ visible)
       if (document.getElementById('app').style.display === 'flex') {
         inactivityTimer = setTimeout(() => {
-          // Cuando el tiempo se agota, mostramos un aviso y cerramos sesión
-          alert(`Por seguridad, su sesión ha sido cerrada por inactividad.`);
+          // Cuando el tiempo se agota, mostramos un aviso y cerramos sesiÃ³n
+          alert(`Por seguridad, su sesiÃ³n ha sido cerrada por inactividad.`);
           doLogout();
         }, TIME_LIMIT);
       }
     }
 
-    // Escuchamos cualquier interacción del administrador con la página.
-    // Si mueve el ratón, teclea, hace scroll o toca la pantalla, el temporizador vuelve a cero.
+    // Escuchamos cualquier interacciÃ³n del administrador con la pÃ¡gina.
+    // Si mueve el ratÃ³n, teclea, hace scroll o toca la pantalla, el temporizador vuelve a cero.
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
       document.addEventListener(evt, resetInactivityTimer);
     });
 
-    // Iniciamos el contador por primera vez (quedará en pausa hasta que haga login)
+    // Iniciamos el contador por primera vez (quedarÃ¡ en pausa hasta que haga login)
     resetInactivityTimer();
 
     async function loadRegistros() {
@@ -2071,36 +2825,36 @@ async function cancelarConsulta(id) {
     <tr>
       <td style="font-family:monospace">${r.cedula}</td>
       <td><div class="td-name">${r.nombre} ${r.apellido}</div></td>
-      <td style="font-size:13px">${r.rango || '—'}</td>
-      <td style="font-size:12px;color:var(--g600)">${r.institucion || '—'}</td>
+      <td style="font-size:13px">${r.rango || 'â€”'}</td>
+      <td style="font-size:12px;color:var(--g600)">${r.institucion || 'â€”'}</td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(r.creadaEn)}</td>
       <td>${pillHTML(r.estado)}</td>
       <td>
         ${r.estado === 'pendiente' ? `
-          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">✓ Aprobar</button>
-          <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">✗ Rechazar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || '—'}</span>`}
+          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">âœ“ Aprobar</button>
+          <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">âœ— Rechazar</button>
+        ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || 'â€”'}</span>`}
       </td>
     </tr>`).join('');
     }
 
     async function aprobarRegistro(id, nombre) {
-      if (!confirm(`¿Aprobar el registro de ${nombre}?`)) return;
+      if (!confirm(`Â¿Aprobar el registro de ${nombre}?`)) return;
       try {
         const res = await apiFetch(`/registro/admin/${id}/aprobar`, 'POST', {});
-        if (res.ok) { await loadRegistros(); showToast(`✅ ${res.message}`); }
+        if (res.ok) { await loadRegistros(); showToast(`âœ… ${res.message}`); }
         else showToast(res.message || 'Error al aprobar');
-      } catch { showToast('Error de conexión'); }
+      } catch { showToast('Error de conexiÃ³n'); }
     }
 
     async function rechazarRegistro(id) {
-      const motivo = prompt('Motivo del rechazo (será visible para el miembro):');
+      const motivo = prompt('Motivo del rechazo (serÃ¡ visible para el miembro):');
       if (!motivo) return;
       try {
         const res = await apiFetch(`/registro/admin/${id}/rechazar`, 'POST', { motivo });
         if (res.ok) { await loadRegistros(); showToast('Solicitud rechazada'); }
         else showToast(res.message || 'Error');
-      } catch { showToast('Error de conexión'); }
+      } catch { showToast('Error de conexiÃ³n'); }
     }
 
   </script>

@@ -10,6 +10,7 @@ const AppAuth        = require('../models/AppAuth');
 const { protect, requireRole } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const { strip, format, isValid } = require('../utils/cedula');
+const { emitAreaUpdate } = require('../utils/realtime');
 
 // ================================================================
 // AUTH
@@ -94,6 +95,16 @@ requestRouter.post('/',
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
 
       const s = await reqService.createRequest(req.user.cedula, req.body);
+      const nombre = s.miembro ? `${s.miembro.nombre} ${s.miembro.apellido}` : req.user.cedula;
+      emitAreaUpdate(req, 'solicitudes', 'solicitud_creada', {
+        id: s.id,
+        nombre,
+        departamento: s.departamento || s.categoria?.departamento || 'General',
+      }, {
+        tipo: 'info',
+        titulo: 'Nueva solicitud',
+        mensaje: `${nombre} envio una solicitud para ${s.departamento || s.categoria?.departamento || 'General'}`,
+      });
       return R.created(res, { solicitud: s }, 'Solicitud enviada exitosamente');
     } catch (err) {
       if (err.statusCode) return R.fail(res, err.message, err.statusCode);

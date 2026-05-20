@@ -2,38 +2,24 @@ const jwt       = require('jsonwebtoken');
 const AdminUser = require('../models/AdminUser');
 const { unauthorized, forbidden } = require('../utils/response');
 
-/**
- * Middleware exclusivo para rutas del panel admin.
- *
- * Verifica que el token:
- * 1. Sea válido
- * 2. Tenga el claim tipo = 'admin_panel'
- * 3. No sea un token de miembro (que tiene claim cedula, no codigoHVP)
- *
- * Esto hace imposible que un miembro use su token de la app móvil
- * para acceder a las rutas del panel admin.
- */
 const protectAdmin = async (req, res, next) => {
   try {
     const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) {
-      return unauthorized(res, 'Token de acceso requerido');
-    }
+    if (!header?.startsWith('Bearer ')) return unauthorized(res, 'Token requerido');
 
     const token   = header.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Verificar que sea un token del panel admin — no de la app móvil
     if (decoded.tipo !== 'admin_panel') {
-      return forbidden(res,
-        'Acceso denegado. Use sus credenciales del panel administrativo (HVP-XXX).');
+      return forbidden(res, 'Use sus credenciales del panel administrativo (HVP-XXX)');
     }
 
     const admin = await AdminUser.findByPk(decoded.id);
     if (!admin)        return unauthorized(res, 'Administrador no encontrado');
     if (!admin.activo) return unauthorized(res, 'Cuenta desactivada');
 
-    req.admin = admin.toPublic();
+    req.admin     = admin;          // objeto completo con métodos
+    req.adminData = admin.toPublic(); // datos públicos
     next();
   } catch (err) {
     if (err.name === 'JsonWebTokenError') return unauthorized(res, 'Token inválido');
@@ -43,8 +29,7 @@ const protectAdmin = async (req, res, next) => {
 };
 
 /**
- * Verifica que el admin tenga el rol requerido.
- * Uso: requireAdminRole('superadmin')
+ * Verifica rol tradicional (superadmin, etc.)
  */
 const requireAdminRole = (...roles) => (req, res, next) => {
   if (!roles.includes(req.admin?.rol)) {
@@ -53,4 +38,38 @@ const requireAdminRole = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { protectAdmin, requireAdminRole };
+/**
+ * Verifica permiso granular.
+ * Uso: requirePermiso('gestionar_solicitudes')
+ */
+const requirePermiso = (permiso) => (req, res, next) => {
+  if (!req.admin?.tienePermiso(permiso)) {
+    return forbidden(res, `No tiene el permiso requerido: ${permiso}`);
+  }
+  next();
+};
+
+const requireAnyPermiso = (...permisos) => (req, res, next) => {
+  if (!permisos.some(permiso => req.admin?.tienePermiso(permiso))) {
+    return forbidden(res, `Requiere al menos uno de estos permisos: ${permisos.join(', ')}`);
+  }
+  next();
+};
+
+/**
+ * Bloquea acceso si el admin debe cambiar su contraseña.
+ * Excepto la ruta de cambio de contraseña misma.
+ */
+const checkPasswordChange = (req, res, next) => {
+  if (req.admin?.debecambiarPassword &&
+      !req.path.includes('/auth/cambiar-password')) {
+    return res.status(403).json({
+      ok:                  false,
+      debecambiarPassword: true,
+      message:             'Debe cambiar su contraseña antes de continuar.',
+    });
+  }
+  next();
+};
+
+module.exports = { protectAdmin, requireAdminRole, requirePermiso, requireAnyPermiso, checkPasswordChange };

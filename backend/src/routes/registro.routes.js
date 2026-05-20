@@ -1,10 +1,13 @@
 const express  = require('express');
 const { body, validationResult } = require('express-validator');
 const registroService = require('../services/registro.service');
-const { protectAdmin } = require('../middleware/admin.middleware');
+const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middleware/admin.middleware');
+const { PERMISOS } = require('../utils/permisos');
 const { protect }      = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const { isValid } = require('../utils/cedula');
+const { emitAreaUpdate } = require('../utils/realtime');
+const { logAdminAction } = require('../utils/audit');
 
 const router = express.Router();
 
@@ -57,6 +60,14 @@ router.post('/solicitar',
 
       const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
       const result = await registroService.crearSolicitud(req.body.cedula, req.body.pin, ip);
+      emitAreaUpdate(req, 'registros', 'registro_creado', {
+        id: result.id,
+        cedula: result.cedula,
+      }, {
+        tipo: 'info',
+        titulo: 'Nuevo registro',
+        mensaje: `Nueva solicitud de registro: ${result.cedula}`,
+      });
       return R.ok(res, result, result.mensaje);
     } catch (err) {
       if (err.statusCode) return R.fail(res, err.message, err.statusCode);
@@ -84,7 +95,11 @@ router.get('/estado/:cedula', async (req, res, next) => {
  * GET /api/registro/admin/pendientes
  * Lista todas las solicitudes (filtrable por estado).
  */
-router.get('/admin/pendientes', protectAdmin, async (req, res, next) => {
+router.get('/admin/pendientes',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.VER_REGISTROS),
+  async (req, res, next) => {
   try {
     const estado = req.query.estado || 'pendiente';
     const lista  = await registroService.listarSolicitudes(estado === 'todas' ? null : estado);
@@ -96,12 +111,37 @@ router.get('/admin/pendientes', protectAdmin, async (req, res, next) => {
  * POST /api/registro/admin/:id/aprobar
  * Aprueba una solicitud y crea el acceso en App_Auth.
  */
-router.post('/admin/:id/aprobar', protectAdmin, async (req, res, next) => {
+router.post('/admin/:id/aprobar',
+  protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.APROBAR_REGISTROS),
+  async (req, res, next) => {
   try {
     const result = await registroService.aprobarSolicitud(
       req.params.id,
       req.admin.codigoHVP
     );
+    emitAreaUpdate(req, 'registros', 'registro_actualizado', {
+      id: req.params.id,
+      estado: 'aprobado',
+      cedula: result.cedula,
+      nombre: result.nombre,
+    }, {
+      tipo: 'success',
+      titulo: 'Registro aprobado',
+      mensaje: `Acceso otorgado a ${result.nombre}`,
+    });
+    emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
+      cedula: result.cedula,
+      accion: 'creado_por_registro',
+    });
+    await logAdminAction(req, {
+      accion: 'registro.aprobar',
+      entidad: 'RegistroSolicitud',
+      entidadId: req.params.id,
+      descripcion: `Aprobo registro de ${result.nombre}`,
+      metadata: { cedula: result.cedula, nombre: result.nombre },
+    });
     return R.ok(res, result, `✅ Acceso otorgado a ${result.nombre}`);
   } catch (err) {
     if (err.statusCode) return R.fail(res, err.message, err.statusCode);
@@ -115,6 +155,8 @@ router.post('/admin/:id/aprobar', protectAdmin, async (req, res, next) => {
  */
 router.post('/admin/:id/rechazar',
   protectAdmin,
+  checkPasswordChange,
+  requirePermiso(PERMISOS.APROBAR_REGISTROS),
   [body('motivo').notEmpty().withMessage('El motivo es requerido')],
   async (req, res, next) => {
     try {
@@ -126,6 +168,21 @@ router.post('/admin/:id/rechazar',
         req.admin.codigoHVP,
         req.body.motivo
       );
+      emitAreaUpdate(req, 'registros', 'registro_actualizado', {
+        id: req.params.id,
+        estado: 'rechazado',
+      }, {
+        tipo: 'warning',
+        titulo: 'Registro rechazado',
+        mensaje: 'Una solicitud de registro fue rechazada',
+      });
+      await logAdminAction(req, {
+        accion: 'registro.rechazar',
+        entidad: 'RegistroSolicitud',
+        entidadId: req.params.id,
+        descripcion: 'Rechazo una solicitud de registro',
+        metadata: { motivo: req.body.motivo },
+      });
       return R.ok(res, result, 'Solicitud rechazada');
     } catch (err) {
       if (err.statusCode) return R.fail(res, err.message, err.statusCode);

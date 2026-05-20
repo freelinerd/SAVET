@@ -1,30 +1,88 @@
 require('dotenv').config();
 const express   = require('express');
+const http      = require('http');
+const path      = require('path');
+const jwt       = require('jsonwebtoken');
+const { Server }   = require('socket.io');
 const cors      = require('cors');
 const helmet    = require('helmet');
 const morgan    = require('morgan');
 const rateLimit = require('express-rate-limit');
 
 const { connectDB, sequelize } = require('./src/config/database');
-const { authRouter, requestRouter, categoryRouter, userRouter, chatRouter } = require('./src/routes/index');
-
-// ── CORRECCIÓN 1: Solo importar una vez desde nuevas.routes ──────────
+const AdminUser = require('./src/models/AdminUser');
+require('./src/models/AdminAuditLog');
+require('./src/models/AppServiceSubscription');
+const { PERMISOS } = require('./src/utils/permisos');
+const { authRouter, requestRouter, categoryRouter, userRouter } = require('./src/routes/index');
+const chatRouter = require('./src/routes/chat.routes');
 const { emergenciasRouter, telemedicinaRouter } = require('./src/routes/nuevas.routes');
-
 const adminRouter    = require('./src/routes/admin.routes');
 const registroRouter = require('./src/routes/registro.routes');
+const serviceStatusRouter = require('./src/routes/service-status.routes');
 const errorMiddleware = require('./src/middleware/error.middleware');
 
-// ── CORRECCIÓN 2: Definir 'app' antes de usarlo ──────────────────────
 const app = express();
 
-// ── Seguridad ─────────────────────────────────────────────────────
-app.use(helmet());
+// â”€â”€ ðŸ”´ WEBSOCKETS: Envolver Express en HTTP e iniciar Socket.io â”€â”€
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*', // Ajusta segÃºn tus necesidades de CORS
+    methods: ["GET", "POST"]
+  }
+});
 
-// ── CORS ──────────────────────────────────────────────────────────
+// â”€â”€ ðŸ”´ WEBSOCKETS: Inyectar 'io' en cada peticiÃ³n para usarlo en las rutas â”€â”€
+app.use((req, res, next) => {
+  req.io = io;
+  next();
+});
+
+// â”€â”€ ðŸ”´ WEBSOCKETS: Escuchar cuando un Admin abre el panel â”€â”€
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error('Token requerido'));
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.tipo !== 'admin_panel') return next(new Error('Token admin invalido'));
+
+    const admin = await AdminUser.findByPk(decoded.id);
+    if (!admin || !admin.activo) return next(new Error('Admin no autorizado'));
+    if (admin.debecambiarPassword) return next(new Error('Debe cambiar password'));
+
+    socket.admin = admin.toPublic();
+    socket.adminModel = admin;
+    return next();
+  } catch (err) {
+    return next(new Error('Sesion admin invalida'));
+  }
+});
+
+io.on('connection', (socket) => {
+  const admin = socket.adminModel;
+  socket.join(`admin:${admin.id}`);
+  if (admin?.tienePermiso(PERMISOS.VER_EMERGENCIAS)) socket.join('emergencias');
+  if (admin?.tienePermiso(PERMISOS.VER_TELEMEDICINA)) socket.join('telemedicina');
+  if (admin?.tienePermiso(PERMISOS.VER_SOLICITUDES)) socket.join('solicitudes');
+  if (admin?.tienePermiso(PERMISOS.VER_REGISTROS)) socket.join('registros');
+  if (admin?.tienePermiso(PERMISOS.VER_MIEMBROS) || admin?.tienePermiso(PERMISOS.GESTIONAR_ACCESOS)) socket.join('usuarios_app');
+  if (admin?.tienePermiso(PERMISOS.GESTIONAR_CATEGORIAS)) socket.join('categorias');
+  if (admin?.tienePermiso(PERMISOS.GESTIONAR_ADMINS)) socket.join('admins');
+
+  console.log('ðŸ’» Un administrador conectÃ³ al panel en tiempo real:', socket.id);
+  socket.on('disconnect', () => {
+    console.log('âŒ Administrador desconectado:', socket.id);
+  });
+});
+
+// â”€â”€ Seguridad â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+app.use(helmet({ contentSecurityPolicy: false }));
+
+// â”€â”€ CORS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use(cors({
   origin: (origin, cb) => {
-    // Permite: sin origen (file://), desarrollo local, y orígenes del .env
     if (!origin) return cb(null, true);
     const allowed = process.env.CORS_ORIGINS?.split(',') || [];
     if (allowed.includes('*') || allowed.includes(origin)) return cb(null, true);
@@ -36,52 +94,55 @@ app.use(cors({
 
 app.use(express.json());
 app.use(morgan('dev'));
+app.use('/admin', express.static(path.join(__dirname, '../admin')));
+app.use('/assets', express.static(path.join(__dirname, '../assets')));
 
-// ── Rate Limiting ─────────────────────────────────────────────────
+// â”€â”€ Rate Limiting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100
 });
 app.use('/api/', limiter);
 
-// ── Rutas App Móvil ───────────────────────────────────────────────
+// â”€â”€ Rutas App MÃ³vil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use('/api/auth',       authRouter);
 app.use('/api/requests',   requestRouter);
 app.use('/api/categories', categoryRouter);
 app.use('/api/users',      userRouter);
 app.use('/api/chat',       chatRouter);
-
-// ── CORRECCIÓN 3: Registrar las nuevas rutas aquí ────────────────────
 app.use('/api/emergencias',  emergenciasRouter);
 app.use('/api/telemedicina', telemedicinaRouter);
+app.use('/api/service-status', serviceStatusRouter);
 
-// ── Rutas panel administrativo (HVP) ─────────────────────────────
+// â”€â”€ Rutas panel administrativo (HVP) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use('/api/admin', adminRouter);
 app.use('/api/registro', registroRouter);
 
-// ── 404 ───────────────────────────────────────────────────────────
+// â”€â”€ 404 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use('*', (req, res) =>
   res.status(404).json({ ok: false, message: `Ruta ${req.originalUrl} no encontrada` })
 );
 
-// ── Errores globales ──────────────────────────────────────────────
+// â”€â”€ Errores globales â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use(errorMiddleware);
 
-// ── Arranque ──────────────────────────────────────────────────────
+// â”€â”€ Arranque â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const start = async () => {
   try {
     await connectDB();
-    // En producción solemos usar alter: false para no dañar tablas existentes
     await sequelize.sync({ alter: false, force: false });
-    console.log('✅  Tablas App_* verificadas');
+    console.log('âœ…  Tablas App_* verificadas');
 
     const PORT = process.env.PORT || 3000;
-    app.listen(PORT, () => {
-      console.log(`\n🛡  Hermandad API corriendo en puerto ${PORT}`);
-      console.log(`📱  Rutas listas: /api/auth, /api/requests, /api/emergencias, etc.`);
+
+    // â”€â”€ ðŸ”´ WEBSOCKETS: Cambiar app.listen por server.listen â”€â”€
+    server.listen(PORT, () => {
+      console.log(`\nðŸ›¡  Hermandad API corriendo en puerto ${PORT}`);
+      console.log(`ðŸ“±  Rutas listas: /api/auth, /api/requests, /api/emergencias, etc.`);
+      console.log(`âš¡  WebSockets activos para tiempo real`);
     });
   } catch (error) {
-    console.error('❌ Error al iniciar el servidor:', error);
+    console.error('âŒ Error al iniciar el servidor:', error);
     process.exit(1);
   }
 };

@@ -20,7 +20,15 @@ const findMemberByCedulaDev = async (cedula) => {
     `SELECT
        id, cedula, "noAfiliado", nombre, apellido,
        telefono, email, "pensionNumero", "codigoPension",
-       "cuentaTransferencia", rango, institucion
+       "cuentaTransferencia", rango, institucion,
+       NULL AS "fechaIngreso",
+       NULL AS "fechaNacimiento",
+       NULL AS direccion,
+       NULL AS sueldo,
+       NULL AS "ahorroMensual",
+       NULL AS "aporteMensual",
+       NULL AS "fechaPrimerDescuento",
+       NULL AS "fechaUltimoDescuento"
      FROM test_miembros
      WHERE cedula = :cedula OR cedula = :cedulaFmt`,
     {
@@ -57,15 +65,26 @@ const findMemberByCedulaProd = async (cedula) => {
        s.Apellidos              AS apellido,
        s.Telefono1              AS telefono,
        s.EmailPrincipal         AS email,
+       s.FechaIngreso           AS "fechaIngreso",
+       s.FechaNacimiento        AS "fechaNacimiento",
+       s.Direccion              AS direccion,
        sp.PensionNumero         AS "pensionNumero",
        sp.CodigoPension         AS "codigoPension",
        sp.CuentaTransferencia   AS "cuentaTransferencia",
+       sp.Sueldo                AS sueldo,
+       sp.AhorroMensual         AS "ahorroMensual",
+       sp.AporteMensual         AS "aporteMensual",
+       sp.FechaPrimerDescuento  AS "fechaPrimerDescuento",
+       sp.FechaUltimoDescuento  AS "fechaUltimoDescuento",
        sp.InstitucionID         AS institucion
      FROM [Cooperativa].[Socio] s
      INNER JOIN [Pensionado].[SocioPensionado] sp ON s.SocioID = sp.SocioID
-     WHERE s.Cedula11Digitos = :cedula11
-        OR s.CedulaDigitos   = :cedulaDigitos
-        OR s.Identificacion  = :identificacion`,
+     WHERE (
+          s.Cedula11Digitos = :cedula11
+       OR s.CedulaDigitos   = :cedulaDigitos
+       OR s.Identificacion  = :identificacion
+     )
+       AND s.FechaFallecido IS NULL`,
     {
       replacements: {
         cedula11:      cedulaLimpia,
@@ -89,7 +108,14 @@ const searchMembersProd = async (query) => {
        s.Telefono1       AS telefono,
        s.EmailPrincipal  AS email
      FROM [Cooperativa].[Socio] s
-     WHERE s.Cedula11Digitos LIKE :q OR s.Nombres LIKE :q OR s.Apellidos LIKE :q
+     WHERE (
+          s.Cedula11Digitos LIKE :q
+       OR s.CedulaDigitos   LIKE :q
+       OR s.Identificacion  LIKE :q
+       OR s.Nombres         LIKE :q
+       OR s.Apellidos       LIKE :q
+     )
+       AND s.FechaFallecido IS NULL
      ORDER BY s.Apellidos, s.Nombres`,
     { replacements: { q: `%${query}%` }, type: QueryTypes.SELECT }
   );

@@ -1,27 +1,30 @@
-const express    = require('express');
+const express  = require('express');
 const { body, validationResult } = require('express-validator');
 const adminAuthService = require('../services/admin.auth.service');
 const AdminUser        = require('../models/AdminUser');
+const AdminAuditLog    = require('../models/AdminAuditLog');
 const AppAuth          = require('../models/AppAuth');
 const Category         = require('../models/Category');
 const memberService    = require('../services/member.service');
 const reqService       = require('../services/request.service');
-const { protectAdmin, requireAdminRole } = require('../middleware/admin.middleware');
+const { protectAdmin, requireAdminRole, requirePermiso, requireAnyPermiso, checkPasswordChange } = require('../middleware/admin.middleware');
+const { PERMISOS, ROLES, calcularPermisos } = require('../utils/permisos');
 const R = require('../utils/response');
 const { format, strip } = require('../utils/cedula');
-
-const DEPARTAMENTOS = [
-  'Médico y Salud',
-  'Legal y Asesoría',
-  'Administrativo',
-  'Beneficios y Pagos',
-  'Soporte General',
-];
+const { emitAreaUpdate, emitToAdmin } = require('../utils/realtime');
+const { logAdminAction } = require('../utils/audit');
+const { generateCodigoHVP, generateTemporaryPassword, normalizeCodigoHVP } = require('../utils/adminIdentity');
 
 const router = express.Router();
 
+// Aplicar checkPasswordChange a todas las rutas excepto auth
+router.use((req, res, next) => {
+  if (req.path.startsWith('/auth')) return next();
+  protectAdmin(req, res, () => checkPasswordChange(req, res, next));
+});
+
 // ================================================================
-// AUTH DEL PANEL — /api/admin/auth/
+// AUTH — /api/admin/auth/
 // ================================================================
 router.post('/auth/login',
   [
@@ -32,7 +35,6 @@ router.post('/auth/login',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
-
       const result = await adminAuthService.loginAdmin(req.body.codigoHVP, req.body.password);
       return R.ok(res, result, 'Bienvenido al panel administrativo');
     } catch (err) {
@@ -42,46 +44,368 @@ router.post('/auth/login',
   }
 );
 
+// Cambiar contraseña — obligatorio en primer login
+router.post('/auth/cambiar-password',
+  protectAdmin,
+  [
+    body('passwordActual').notEmpty().withMessage('Contraseña actual requerida'),
+    body('nuevaPassword').isLength({ min: 8 }).withMessage('Mínimo 8 caracteres'),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+      const result = await adminAuthService.cambiarPassword(
+        req.admin.id, req.body.passwordActual, req.body.nuevaPassword
+      );
+      return R.ok(res, result, 'Contraseña actualizada exitosamente');
+    } catch (err) {
+      if (err.statusCode) return R.fail(res, err.message, err.statusCode);
+      next(err);
+    }
+  }
+);
+
 router.get('/auth/me', protectAdmin, async (req, res) => {
-  return R.ok(res, { admin: req.admin });
+  return R.ok(res, { admin: req.adminData });
 });
 
 // ================================================================
-// SOLICITUDES — /api/admin/requests/
-// Filtradas automáticamente por el departamento del admin
+// SISTEMA — roles y permisos disponibles
 // ================================================================
+router.get('/sistema/roles', (_, res) => {
+  return R.ok(res, {
+    roles: Object.entries(ROLES).map(([key, val]) => ({
+      key,
+      label:        val.label,
+      descripcion:  val.descripcion,
+      permisos:     val.permisos,
+      departamento: val.departamento || null,
+    })),
+  });
+});
 
-router.get('/requests/stats', protectAdmin, async (req, res, next) => {
+router.get('/sistema/permisos', (_, res) => {
+  return R.ok(res, { permisos: Object.entries(PERMISOS).map(([key, val]) => ({
+    key, valor: val,
+    label: val.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+  })) });
+});
+
+router.get('/logs',
+  requirePermiso(PERMISOS.VER_LOGS),
+  async (req, res, next) => {
+    try {
+      const where = {};
+      if (req.query.codigoHVP) where.codigoHVP = normalizeCodigoHVP(req.query.codigoHVP);
+      if (req.query.accion) where.accion = req.query.accion;
+      if (req.query.entidad) where.entidad = req.query.entidad;
+
+      const limit = Math.min(parseInt(req.query.limit, 10) || 100, 300);
+      const logs = await AdminAuditLog.findAll({
+        where,
+        order: [['created_at', 'DESC']],
+        limit,
+      });
+
+      return R.ok(res, {
+        logs: logs.map(log => ({
+          id: log.id,
+          adminId: log.adminId,
+          codigoHVP: log.codigoHVP,
+          accion: log.accion,
+          entidad: log.entidad,
+          entidadId: log.entidadId,
+          descripcion: log.descripcion,
+          ip: log.ip,
+          userAgent: log.userAgent,
+          metadata: log.metadata,
+          creadaEn: log.created_at,
+        })),
+        total: logs.length,
+      });
+    } catch (err) { next(err); }
+  }
+);
+
+// ================================================================
+// GESTIÓN DE ADMINS — /api/admin/users/
+// ================================================================
+router.get('/users', requirePermiso(PERMISOS.GESTIONAR_ADMINS), async (req, res, next) => {
   try {
-    // Superadmin ve stats globales, otros admin ven solo su depto
-    const depto = req.admin.rol === 'superadmin' ? null : req.admin.departamento;
+    const admins = await AdminUser.findAll({ order: [['codigo_hvp', 'ASC']] });
+    return R.ok(res, { admins: admins.map(a => a.toPublic()), total: admins.length });
+  } catch (err) { next(err); }
+});
+
+router.get('/users/sugerir-codigo',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  async (req, res, next) => {
+    try {
+      const codigoHVP = await generateCodigoHVP(req.query);
+      return R.ok(res, { codigoHVP });
+    } catch (err) { next(err); }
+  }
+);
+
+router.post('/users',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  [
+    body('codigoHVP').optional({ checkFalsy: true }).matches(/^HVP-?[A-Z0-9]+$/).withMessage('Formato: HVPXXX o HVP-XXX'),
+    body('nombre').notEmpty().withMessage('Nombre requerido'),
+    body('apellido').notEmpty().withMessage('Apellido requerido'),
+    body('passwordTemporal').optional({ checkFalsy: true }).isLength({ min: 6 }).withMessage('Contraseña mínimo 6 caracteres'),
+    body('rol').isIn(Object.keys(ROLES)).withMessage('Rol inválido'),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+
+      const codigoHVP = req.body.codigoHVP
+        ? normalizeCodigoHVP(req.body.codigoHVP)
+        : await generateCodigoHVP(req.body);
+      const passwordTemporal = req.body.passwordTemporal || generateTemporaryPassword();
+
+      // Solo superadmin puede crear otros superadmins
+      if (req.body.rol === 'superadmin' && req.admin.rol !== 'superadmin') {
+        return R.forbidden(res, 'Solo un superadmin puede crear otro superadmin');
+      }
+
+      const existe = await AdminUser.findOne({
+        where: { codigoHVP }
+      });
+      if (existe) return R.badRequest(res, `El codigo ${codigoHVP} ya esta en uso`);
+
+      const rolInfo = ROLES[req.body.rol];
+
+      const admin = await AdminUser.create({
+        codigoHVP,
+        nombre:              req.body.nombre,
+        apellido:            req.body.apellido,
+        email:               req.body.email     || null,
+        telefono:            req.body.telefono  || null,
+        rol:                 req.body.rol,
+        departamento:        req.body.departamento || rolInfo.departamento || null,
+        passwordHash:        passwordTemporal,
+        debecambiarPassword: true,   // siempre temporal al crear
+        permisosAgregados:   req.body.permisosAgregados || [],
+        permisosRemovidos:   req.body.permisosRemovidos || [],
+      });
+
+      emitAreaUpdate(req, 'admins', 'admin_creado', {
+        id: admin.id,
+        codigoHVP: admin.codigoHVP,
+        rol: admin.rol,
+      }, {
+        tipo: 'success',
+        titulo: 'Admin HVP creado',
+        mensaje: `${admin.codigoHVP} fue creado con contrasena temporal`,
+      });
+
+      await logAdminAction(req, {
+        accion: 'admin.crear',
+        entidad: 'AdminUser',
+        entidadId: admin.id,
+        descripcion: `Creo el admin ${admin.codigoHVP}`,
+        metadata: { codigoHVP: admin.codigoHVP, rol: admin.rol, departamento: admin.departamento },
+      });
+
+      return R.created(res, { admin: admin.toPublic() },
+        `Admin ${admin.codigoHVP} creado. Contraseña temporal: ${passwordTemporal}`);
+    } catch (err) { next(err); }
+  }
+);
+
+// Editar admin — datos básicos
+router.put('/users/:id',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  async (req, res, next) => {
+    try {
+      const admin = await AdminUser.findByPk(req.params.id);
+      if (!admin) return R.notFound(res, 'Administrador no encontrado');
+
+      const allowed = ['nombre', 'apellido', 'email', 'telefono', 'departamento', 'rol'];
+      const updates = {};
+      allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+      await admin.update(updates);
+
+      emitAreaUpdate(req, 'admins', 'admin_actualizado', {
+        id: admin.id,
+        codigoHVP: admin.codigoHVP,
+      }, {
+        tipo: 'info',
+        titulo: 'Admin HVP actualizado',
+        mensaje: `${admin.codigoHVP} fue actualizado`,
+      });
+      emitToAdmin(req, admin.id, 'perfil_actualizado', { reason: 'datos_admin' });
+      await logAdminAction(req, {
+        accion: 'admin.actualizar',
+        entidad: 'AdminUser',
+        entidadId: admin.id,
+        descripcion: `Actualizo el admin ${admin.codigoHVP}`,
+        metadata: updates,
+      });
+
+      return R.ok(res, { admin: admin.toPublic() }, 'Administrador actualizado');
+    } catch (err) { next(err); }
+  }
+);
+
+// Editar permisos individuales de un admin
+router.put('/users/:id/permisos',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  async (req, res, next) => {
+    try {
+      const admin = await AdminUser.findByPk(req.params.id);
+      if (!admin) return R.notFound(res, 'Administrador no encontrado');
+
+      await admin.update({
+        permisosAgregados: req.body.permisosAgregados || [],
+        permisosRemovidos: req.body.permisosRemovidos || [],
+      });
+
+      emitAreaUpdate(req, 'admins', 'admin_permisos_actualizados', {
+        id: admin.id,
+        codigoHVP: admin.codigoHVP,
+      }, {
+        tipo: 'info',
+        titulo: 'Permisos actualizados',
+        mensaje: `Permisos actualizados para ${admin.codigoHVP}`,
+      });
+      emitToAdmin(req, admin.id, 'perfil_actualizado', { reason: 'permisos' });
+      await logAdminAction(req, {
+        accion: 'admin.permisos',
+        entidad: 'AdminUser',
+        entidadId: admin.id,
+        descripcion: `Actualizo permisos de ${admin.codigoHVP}`,
+        metadata: {
+          permisosAgregados: req.body.permisosAgregados || [],
+          permisosRemovidos: req.body.permisosRemovidos || [],
+        },
+      });
+
+      return R.ok(res, {
+        admin:             admin.toPublic(),
+        permisosEfectivos: admin.getPermisos(),
+      }, 'Permisos actualizados');
+    } catch (err) { next(err); }
+  }
+);
+
+// Activar / desactivar
+router.patch('/users/:id/toggle',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  async (req, res, next) => {
+    try {
+      const admin = await AdminUser.findByPk(req.params.id);
+      if (!admin) return R.notFound(res, 'Administrador no encontrado');
+      if (admin.id === req.admin.id) return R.badRequest(res, 'No puede desactivar su propia cuenta');
+
+      admin.activo = !admin.activo;
+      await admin.save();
+      emitAreaUpdate(req, 'admins', 'admin_actualizado', {
+        id: admin.id,
+        codigoHVP: admin.codigoHVP,
+        activo: admin.activo,
+      }, {
+        tipo: 'info',
+        titulo: 'Estado de admin actualizado',
+        mensaje: `${admin.codigoHVP} fue ${admin.activo ? 'activado' : 'desactivado'}`,
+      });
+      emitToAdmin(req, admin.id, 'perfil_actualizado', { reason: 'estado_admin' });
+      await logAdminAction(req, {
+        accion: admin.activo ? 'admin.activar' : 'admin.desactivar',
+        entidad: 'AdminUser',
+        entidadId: admin.id,
+        descripcion: `${admin.activo ? 'Activo' : 'Desactivo'} el admin ${admin.codigoHVP}`,
+      });
+      return R.ok(res, { activo: admin.activo });
+    } catch (err) { next(err); }
+  }
+);
+
+// Resetear contraseña — vuelve a ser temporal
+router.patch('/users/:id/reset-password',
+  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  async (req, res, next) => {
+    try {
+      const { nuevaPassword } = req.body;
+      if (!nuevaPassword || nuevaPassword.length < 6) {
+        return R.badRequest(res, 'Contraseña mínimo 6 caracteres');
+      }
+      const admin = await AdminUser.findByPk(req.params.id);
+      if (!admin) return R.notFound(res, 'Administrador no encontrado');
+
+      admin.passwordHash        = nuevaPassword;
+      admin.debecambiarPassword = true; // vuelve a ser temporal
+      await admin.save();
+
+      emitAreaUpdate(req, 'admins', 'admin_actualizado', {
+        id: admin.id,
+        codigoHVP: admin.codigoHVP,
+        requiereCambioPassword: true,
+      }, {
+        tipo: 'warning',
+        titulo: 'Contrasena temporal asignada',
+        mensaje: `${admin.codigoHVP} debera cambiarla en su proximo login`,
+      });
+      emitToAdmin(req, admin.id, 'perfil_actualizado', { reason: 'password_temporal' });
+      await logAdminAction(req, {
+        accion: 'admin.reset_password',
+        entidad: 'AdminUser',
+        entidadId: admin.id,
+        descripcion: `Asigno contrasena temporal a ${admin.codigoHVP}`,
+      });
+
+      return R.ok(res, null, `Contraseña reseteada. El admin debe cambiarla en su próximo login.`);
+    } catch (err) { next(err); }
+  }
+);
+
+// ================================================================
+// SOLICITUDES — filtradas por permisos
+// ================================================================
+router.get('/requests/stats', requirePermiso(PERMISOS.VER_SOLICITUDES), async (req, res, next) => {
+  try {
+    const depto = req.admin.rol === 'superadmin' ? null : req.adminData.departamento;
     return R.ok(res, await reqService.getStats(depto));
   } catch (err) { next(err); }
 });
 
-router.get('/requests', protectAdmin, async (req, res, next) => {
+router.get('/requests', requirePermiso(PERMISOS.VER_SOLICITUDES), async (req, res, next) => {
   try {
-    // El admin solo ve su departamento — el servicio aplica el filtro
-    const adminUser = {
-      rol:          req.admin.rol,
-      departamento: req.admin.departamento, // null = ve todo (superadmin)
-      cedula:       req.admin.codigoHVP,
-    };
+    const adminUser = { rol: req.admin.rol, departamento: req.adminData.departamento };
     const list = await reqService.getRequests(adminUser, req.query);
     return R.ok(res, { requests: list, total: list.length });
   } catch (err) { next(err); }
 });
 
 router.put('/requests/:id/status',
-  protectAdmin,
-  requireAdminRole('superadmin', 'admin'),
+  requirePermiso(PERMISOS.GESTIONAR_SOLICITUDES),
   [body('estado').isIn(['pendiente','en_proceso','completado','rechazado']).withMessage('Estado inválido')],
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
-
       const s = await reqService.updateStatus(req.params.id, req.admin.codigoHVP, req.body);
+      emitAreaUpdate(req, 'solicitudes', 'solicitud_actualizada', {
+        id: s.id,
+        estado: s.estado,
+        departamento: s.departamento,
+        atendidaPor: req.admin.codigoHVP,
+      }, {
+        tipo: 'info',
+        titulo: 'Solicitud actualizada',
+        mensaje: `Solicitud #${s.id} marcada como ${s.estado}`,
+      });
+      await logAdminAction(req, {
+        accion: 'solicitud.estado',
+        entidad: 'Solicitud',
+        entidadId: s.id,
+        descripcion: `Cambio solicitud #${s.id} a ${s.estado}`,
+        metadata: { estado: s.estado, comentario: req.body.comentario || '' },
+      });
       return R.ok(res, { solicitud: s }, 'Estado actualizado');
     } catch (err) {
       if (err.statusCode) return R.fail(res, err.message, err.statusCode);
@@ -91,182 +415,91 @@ router.put('/requests/:id/status',
 );
 
 // ================================================================
-// GESTIÓN DE ADMINS — /api/admin/users/  (solo superadmin)
+// CATEGORÍAS
 // ================================================================
-router.get('/users', protectAdmin, requireAdminRole('superadmin'), async (req, res, next) => {
-  try {
-    const admins = await AdminUser.findAll({
-      attributes: { exclude: ['password_hash'] },
-      order:      [['codigo_hvp', 'ASC']],
-    });
-    return R.ok(res, { admins: admins.map(a => a.toPublic()), total: admins.length });
-  } catch (err) { next(err); }
-});
-
-router.post('/users',
-  protectAdmin,
-  requireAdminRole('superadmin'),
-  [
-    body('codigoHVP').matches(/^HVP-[A-Z0-9]+$/).withMessage('Formato: HVP-XXX (ej: HVP-MED)'),
-    body('nombre').notEmpty().withMessage('Nombre requerido'),
-    body('apellido').notEmpty().withMessage('Apellido requerido'),
-    body('password').isLength({ min: 8 }).withMessage('Contraseña mínimo 8 caracteres'),
-    body('rol').isIn(['superadmin','admin','readonly']).withMessage('Rol inválido'),
-    body('departamento').optional({ nullable: true }).isIn([...DEPARTAMENTOS, null])
-      .withMessage('Departamento inválido'),
-  ],
-  async (req, res, next) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
-
-      // Solo el superadmin HVP-ADMIN puede crear otros superadmins
-      if (req.body.rol === 'superadmin' && req.admin.codigoHVP !== 'HVP-ADMIN') {
-        return R.forbidden(res, 'Solo HVP-ADMIN puede crear otros superadmins');
-      }
-
-      const existe = await AdminUser.findOne({ where: { codigoHVP: req.body.codigoHVP.toUpperCase() } });
-      if (existe) return R.badRequest(res, `El código ${req.body.codigoHVP} ya está en uso`);
-
-      const admin = await AdminUser.create({
-        codigoHVP:    req.body.codigoHVP,
-        nombre:       req.body.nombre,
-        apellido:     req.body.apellido,
-        email:        req.body.email     || null,
-        telefono:     req.body.telefono  || null,
-        departamento: req.body.departamento || null,
-        rol:          req.body.rol,
-        passwordHash: req.body.password,
-      });
-
-      return R.created(res, { admin: admin.toPublic() }, 'Administrador creado exitosamente');
-    } catch (err) { next(err); }
-  }
-);
-
-router.put('/users/:id',
-  protectAdmin, requireAdminRole('superadmin'),
-  async (req, res, next) => {
-    try {
-      const admin = await AdminUser.findByPk(req.params.id);
-      if (!admin) return R.notFound(res, 'Administrador no encontrado');
-
-      const allowed = ['nombre', 'apellido', 'email', 'telefono', 'departamento', 'rol'];
-      const updates = {};
-      allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
-
-      await admin.update(updates);
-      return R.ok(res, { admin: admin.toPublic() }, 'Administrador actualizado');
-    } catch (err) { next(err); }
-  }
-);
-
-router.patch('/users/:id/toggle',
-  protectAdmin, requireAdminRole('superadmin'),
-  async (req, res, next) => {
-    try {
-      const admin = await AdminUser.findByPk(req.params.id);
-      if (!admin) return R.notFound(res, 'Administrador no encontrado');
-      if (String(admin.id) === String(req.admin.id)) {
-        return R.badRequest(res, 'No puede desactivar su propia cuenta');
-      }
-      admin.activo = !admin.activo;
-      await admin.save();
-      return R.ok(res, { activo: admin.activo }, `Cuenta ${admin.activo ? 'activada' : 'desactivada'}`);
-    } catch (err) { next(err); }
-  }
-);
-
-router.patch('/users/:id/reset-password',
-  protectAdmin, requireAdminRole('superadmin'),
-  async (req, res, next) => {
-    try {
-      const { nuevaPassword } = req.body;
-      if (!nuevaPassword || nuevaPassword.length < 8) {
-        return R.badRequest(res, 'Contraseña mínimo 8 caracteres');
-      }
-      const admin = await AdminUser.findByPk(req.params.id);
-      if (!admin) return R.notFound(res, 'Administrador no encontrado');
-
-      admin.passwordHash = nuevaPassword;
-      await admin.save();
-      return R.ok(res, null, 'Contraseña actualizada');
-    } catch (err) { next(err); }
-  }
-);
-
-// ================================================================
-// CATEGORÍAS — /api/admin/categories/ (gestión desde el panel)
-// ================================================================
-router.get('/categories', protectAdmin, async (req, res, next) => {
+router.get('/categories', async (req, res, next) => {
   try {
     const cats = await Category.findAll({ order: [['orden', 'ASC']] });
     return R.ok(res, { categories: cats });
   } catch (err) { next(err); }
 });
 
-router.post('/categories',
-  protectAdmin, requireAdminRole('superadmin'),
-  [
-    body('nombre').notEmpty().withMessage('Nombre requerido'),
-    body('departamento').isIn(DEPARTAMENTOS).withMessage('Departamento inválido'),
-  ],
-  async (req, res, next) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
+router.post('/categories', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (req, res, next) => {
+  try {
+    const cat = await Category.create(req.body);
+    emitAreaUpdate(req, 'categorias', 'categoria_creada', {
+      id: cat.id,
+      nombre: cat.nombre,
+    }, {
+      tipo: 'success',
+      titulo: 'Categoria creada',
+      mensaje: `${cat.nombre} fue agregada`,
+    });
+    await logAdminAction(req, {
+      accion: 'categoria.crear',
+      entidad: 'Category',
+      entidadId: cat.id,
+      descripcion: `Creo la categoria ${cat.nombre}`,
+      metadata: req.body,
+    });
+    return R.created(res, { category: cat });
+  } catch (err) { next(err); }
+});
 
-      const existe = await Category.findOne({ where: { nombre: req.body.nombre } });
-      if (existe) return R.badRequest(res, 'Ya existe una categoría con ese nombre');
+router.put('/categories/:id', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (req, res, next) => {
+  try {
+    const cat = await Category.findByPk(req.params.id);
+    if (!cat) return R.notFound(res, 'Categoría no encontrada');
+    await cat.update(req.body);
+    emitAreaUpdate(req, 'categorias', 'categoria_actualizada', {
+      id: cat.id,
+      nombre: cat.nombre,
+      activo: cat.activo,
+    }, {
+      tipo: 'info',
+      titulo: 'Categoria actualizada',
+      mensaje: `${cat.nombre} fue actualizada`,
+    });
+    await logAdminAction(req, {
+      accion: 'categoria.actualizar',
+      entidad: 'Category',
+      entidadId: cat.id,
+      descripcion: `Actualizo la categoria ${cat.nombre}`,
+      metadata: req.body,
+    });
+    return R.ok(res, { category: cat });
+  } catch (err) { next(err); }
+});
 
-      const maxOrden = await Category.max('orden') || 0;
-      const cat = await Category.create({
-        nombre:       req.body.nombre,
-        icono:        req.body.icono        || 'folder',
-        departamento: req.body.departamento,
-        descripcion:  req.body.descripcion  || null,
-        orden:        maxOrden + 1,
-        activo:       true,
-      });
-      return R.created(res, { category: cat }, 'Categoría creada');
-    } catch (err) { next(err); }
-  }
-);
-
-router.put('/categories/:id',
-  protectAdmin, requireAdminRole('superadmin'),
-  async (req, res, next) => {
-    try {
-      const cat = await Category.findByPk(req.params.id);
-      if (!cat) return R.notFound(res, 'Categoría no encontrada');
-
-      const allowed = ['nombre', 'icono', 'departamento', 'descripcion', 'activo', 'orden'];
-      const updates = {};
-      allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
-
-      await cat.update(updates);
-      return R.ok(res, { category: cat }, 'Categoría actualizada');
-    } catch (err) { next(err); }
-  }
-);
-
-router.patch('/categories/:id/toggle',
-  protectAdmin, requireAdminRole('superadmin'),
-  async (req, res, next) => {
-    try {
-      const cat = await Category.findByPk(req.params.id);
-      if (!cat) return R.notFound(res, 'Categoría no encontrada');
-      cat.activo = !cat.activo;
-      await cat.save();
-      return R.ok(res, { activo: cat.activo }, `Categoría ${cat.activo ? 'activada' : 'desactivada'}`);
-    } catch (err) { next(err); }
-  }
-);
+router.patch('/categories/:id/toggle', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (req, res, next) => {
+  try {
+    const cat = await Category.findByPk(req.params.id);
+    if (!cat) return R.notFound(res, 'Categoría no encontrada');
+    cat.activo = !cat.activo;
+    await cat.save();
+    emitAreaUpdate(req, 'categorias', 'categoria_actualizada', {
+      id: cat.id,
+      nombre: cat.nombre,
+      activo: cat.activo,
+    }, {
+      tipo: 'info',
+      titulo: 'Categoria actualizada',
+      mensaje: `${cat.nombre} fue ${cat.activo ? 'activada' : 'desactivada'}`,
+    });
+    await logAdminAction(req, {
+      accion: cat.activo ? 'categoria.activar' : 'categoria.desactivar',
+      entidad: 'Category',
+      entidadId: cat.id,
+      descripcion: `${cat.activo ? 'Activo' : 'Desactivo'} la categoria ${cat.nombre}`,
+    });
+    return R.ok(res, { activo: cat.activo });
+  } catch (err) { next(err); }
+});
 
 // ================================================================
-// MIEMBROS — /api/admin/members/ (lectura DB Hermandad)
+// MIEMBROS
 // ================================================================
-router.get('/members/search', protectAdmin, async (req, res, next) => {
+router.get('/members/search', requirePermiso(PERMISOS.VER_MIEMBROS), async (req, res, next) => {
   try {
     const { q } = req.query;
     if (!q || q.length < 3) return R.badRequest(res, 'Escriba al menos 3 caracteres');
@@ -275,23 +508,17 @@ router.get('/members/search', protectAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.get('/members/:cedula', protectAdmin, async (req, res, next) => {
+router.get('/members/:cedula', requirePermiso(PERMISOS.VER_MIEMBROS), async (req, res, next) => {
   try {
     const member = await memberService.findMemberByCedula(req.params.cedula);
-    if (!member) return R.notFound(res, 'Miembro no encontrado en el registro de la Hermandad');
-
+    if (!member) return R.notFound(res, 'Miembro no encontrado');
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
-    return R.ok(res, {
-      member,
-      tieneAccesoApp: auth !== null,
-      rolApp:         auth?.rol    || null,
-      activoApp:      auth?.activo || null,
-    });
+    return R.ok(res, { member, tieneAccesoApp: auth !== null, rolApp: auth?.rol || null });
   } catch (err) { next(err); }
 });
 
 router.post('/members/:cedula/grant-access',
-  protectAdmin, requireAdminRole('superadmin'),
+  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
   async (req, res, next) => {
     try {
       const { cedula } = req.params;
@@ -302,17 +529,124 @@ router.post('/members/:cedula/grant-access',
       if (!existe) return R.badRequest(res, 'La cédula no existe en el registro de la Hermandad');
 
       const yaExiste = await AppAuth.findOne({ where: { cedula: strip(cedula) } });
-      if (yaExiste) return R.badRequest(res, 'Este miembro ya tiene acceso a la app');
+      if (yaExiste) return R.badRequest(res, 'Este miembro ya tiene acceso');
 
       const auth = await AppAuth.create({ cedula: strip(cedula), pinHash: pin, rol: rol || 'member' });
+      emitAreaUpdate(req, 'usuarios_app', 'usuario_app_creado', {
+        cedula: format(auth.cedula),
+        rol: auth.rol,
+      }, {
+        tipo: 'success',
+        titulo: 'Acceso otorgado',
+        mensaje: `Acceso creado para ${format(auth.cedula)}`,
+      });
+      await logAdminAction(req, {
+        accion: 'usuario_app.crear_acceso',
+        entidad: 'AppAuth',
+        entidadId: auth.id,
+        descripcion: `Otorgo acceso app a ${format(auth.cedula)}`,
+        metadata: { cedula: format(auth.cedula), rol: auth.rol },
+      });
       return R.created(res, { cedula: format(auth.cedula), rol: auth.rol }, 'Acceso otorgado');
     } catch (err) { next(err); }
   }
 );
 
-// Lista de departamentos disponibles (para el formulario de creación de admin)
-router.get('/departamentos', protectAdmin, (_, res) => {
-  return R.ok(res, { departamentos: DEPARTAMENTOS });
+router.get('/app-users',
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  async (req, res, next) => {
+    try {
+      const auths = await AppAuth.findAll({ order: [['cedula', 'ASC']] });
+      const users = await Promise.all(auths.map(async (a) => {
+        const member = await memberService.findMemberByCedula(a.cedula);
+        return {
+          id: a.id,
+          cedula: format(a.cedula),
+          rol: a.rol,
+          activo: a.activo,
+          ultimoAcceso: a.ultimoAcceso,
+          nombre: member?.nombre || '---',
+          apellido: member?.apellido || '',
+          telefono: member?.telefono || null,
+          email: member?.email || null,
+          rango: member?.rango || null,
+          noAfiliado: member?.noAfiliado || null,
+          institucionOrigen: member?.institucion || member?.institucionOrigen || null,
+          enHermandad: member !== null,
+        };
+      }));
+      return R.ok(res, { users, total: users.length });
+    } catch (err) { next(err); }
+  }
+);
+
+router.patch('/app-users/:cedula/toggle',
+  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
+  async (req, res, next) => {
+    try {
+      const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
+      if (!auth) return R.notFound(res, 'Usuario no encontrado');
+      auth.activo = !auth.activo;
+      await auth.save();
+      emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
+        cedula: format(auth.cedula),
+        activo: auth.activo,
+      }, {
+        tipo: 'info',
+        titulo: 'Acceso actualizado',
+        mensaje: `Cuenta ${format(auth.cedula)} ${auth.activo ? 'activada' : 'desactivada'}`,
+      });
+      await logAdminAction(req, {
+        accion: auth.activo ? 'usuario_app.activar' : 'usuario_app.desactivar',
+        entidad: 'AppAuth',
+        entidadId: auth.id,
+        descripcion: `${auth.activo ? 'Activo' : 'Desactivo'} acceso app ${format(auth.cedula)}`,
+      });
+      return R.ok(res, { activo: auth.activo }, `Cuenta ${auth.activo ? 'activada' : 'desactivada'}`);
+    } catch (err) { next(err); }
+  }
+);
+
+router.patch('/app-users/:cedula/reset-pin',
+  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
+  async (req, res, next) => {
+    try {
+      const { nuevoPin } = req.body;
+      if (!nuevoPin || !/^\d{4}$/.test(String(nuevoPin))) {
+        return R.badRequest(res, 'PIN debe ser 4 digitos numericos');
+      }
+      const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
+      if (!auth) return R.notFound(res, 'Usuario no encontrado');
+      auth.pinHash = nuevoPin;
+      await auth.save();
+      emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
+        cedula: format(auth.cedula),
+        accion: 'pin_actualizado',
+      }, {
+        tipo: 'info',
+        titulo: 'PIN actualizado',
+        mensaje: `PIN actualizado para ${format(auth.cedula)}`,
+      });
+      await logAdminAction(req, {
+        accion: 'usuario_app.reset_pin',
+        entidad: 'AppAuth',
+        entidadId: auth.id,
+        descripcion: `Actualizo PIN de ${format(auth.cedula)}`,
+      });
+      return R.ok(res, null, 'PIN actualizado exitosamente');
+    } catch (err) { next(err); }
+  }
+);
+
+// ================================================================
+// DEPARTAMENTOS
+// ================================================================
+router.get('/departamentos', (_, res) => {
+  const deptos = [
+    'Médico y Salud', 'Legal y Asesoría',
+    'Administrativo', 'Beneficios y Pagos', 'Soporte General',
+  ];
+  return R.ok(res, { departamentos: deptos });
 });
 
 module.exports = router;

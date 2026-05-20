@@ -10,9 +10,6 @@ import 'services_hub_screen.dart';
 import 'digital_id_screen.dart';
 import 'payment_history_screen.dart';
 import 'chatbot_screen.dart';
-import 'dart:async';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:geolocator/geolocator.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -98,7 +95,7 @@ class HomeScreen extends ConsumerWidget {
                     builder: (_) => const TelemedicineFormScreen()))),
         _ActionCard(
             title: 'Consulta estados',
-            subtitle: 'Ver estados y descargar volantes',
+            subtitle: 'Cooperativa, pension y plan funerario',
             icon: Icons.savings_outlined,
             iconColor: AppColors.warning,
             onTap: () => Navigator.push(

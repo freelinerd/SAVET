@@ -6,11 +6,14 @@
  */
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const { sequelize, connectDB } = require('../config/database');
+const { DataTypes } = require('sequelize');
 
 // Registrar todos los modelos
 require('../models/AppAuth');
 require('../models/User');
 require('../models/AdminUser');   // ← nuevo
+require('../models/AdminAuditLog');
+require('../models/AppServiceSubscription');
 require('../models/Category');
 require('../models/Request');
 require('../models/RequestHistory');
@@ -22,6 +25,7 @@ async function syncTables() {
   console.log('\nVerificando tablas App_*...\n');
 
   await sequelize.sync({ alter: false, force: false });
+  await ensureAdminUserColumns();
 
   const IS_DEV = process.env.DEV_MODE === 'true';
   const tableQuery = IS_DEV
@@ -38,6 +42,40 @@ async function syncTables() {
   console.log('\n✅  Las tablas de la Hermandad no fueron modificadas.\n');
   console.log('Próximo paso: npm run seed\n');
   process.exit(0);
+}
+
+async function ensureAdminUserColumns() {
+  const queryInterface = sequelize.getQueryInterface();
+  let table;
+  try {
+    table = await queryInterface.describeTable('App_AdminUsers');
+  } catch {
+    return;
+  }
+
+  const columns = new Set(Object.keys(table));
+  const addIfMissing = async (name, definition) => {
+    if (!columns.has(name)) {
+      await queryInterface.addColumn('App_AdminUsers', name, definition);
+      console.log(`    + columna agregada: App_AdminUsers.${name}`);
+    }
+  };
+
+  await addIfMissing('permisos_agregados', {
+    type: DataTypes.TEXT,
+    allowNull: false,
+    defaultValue: '[]',
+  });
+  await addIfMissing('permisos_removidos', {
+    type: DataTypes.TEXT,
+    allowNull: false,
+    defaultValue: '[]',
+  });
+  await addIfMissing('debe_cambiar_password', {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  });
 }
 
 syncTables().catch(err => {

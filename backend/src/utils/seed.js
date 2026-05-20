@@ -4,6 +4,8 @@ const { QueryTypes } = require('sequelize');
 const Category  = require('../models/Category');
 const AppAuth   = require('../models/AppAuth');
 const AdminUser = require('../models/AdminUser');
+require('../models/AdminAuditLog');
+require('../models/AppServiceSubscription');
 require('../models/Request');
 require('../models/RequestHistory');
 const { strip, format } = require('./cedula');
@@ -64,6 +66,7 @@ const HVP_ADMINS = [
     departamento: null,                    // null = ve TODAS las solicitudes
     rol:          'superadmin',
     passwordHash: process.env.ADMIN_PASSWORD || 'Hermandad2024!',
+    debecambiarPassword: false,
   },
   {
     codigoHVP:    'HVP-MED',
@@ -71,8 +74,9 @@ const HVP_ADMINS = [
     apellido:     'Médico',
     email:        'medico@hermandad.gob.do',
     departamento: 'Médico y Salud',        // solo ve solicitudes médicas
-    rol:          'admin',
+    rol:          'coordinador_medico',
     passwordHash: 'Medico2024!',
+    debecambiarPassword: true,
   },
   {
     codigoHVP:    'HVP-LEG',
@@ -80,8 +84,9 @@ const HVP_ADMINS = [
     apellido:     'Legal',
     email:        'legal@hermandad.gob.do',
     departamento: 'Legal y Asesoría',
-    rol:          'admin',
+    rol:          'coordinador_legal',
     passwordHash: 'Legal2024!',
+    debecambiarPassword: true,
   },
   {
     codigoHVP:    'HVP-ADM',
@@ -89,8 +94,9 @@ const HVP_ADMINS = [
     apellido:     'Administrativo',
     email:        'admin.depto@hermandad.gob.do',
     departamento: 'Administrativo',
-    rol:          'admin',
+    rol:          'coordinador_administrativo',
     passwordHash: 'Admin2024!',
+    debecambiarPassword: true,
   },
   {
     codigoHVP:    'HVP-BEN',
@@ -98,8 +104,9 @@ const HVP_ADMINS = [
     apellido:     'Beneficios',
     email:        'beneficios@hermandad.gob.do',
     departamento: 'Beneficios y Pagos',
-    rol:          'admin',
+    rol:          'coordinador_beneficios',
     passwordHash: 'Beneficios2024!',
+    debecambiarPassword: true,
   },
 ];
 
