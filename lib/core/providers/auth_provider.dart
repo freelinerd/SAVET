@@ -85,10 +85,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
   ///
   /// El usuario DEBE hacer login de nuevo — no hay forma de saltarse este paso.
   Future<void> logout() async {
-    // Primero borrar el token del dispositivo
-    await _ds.logout();
-    // Luego resetear todo el estado — AuthGate redirige al login
-    state = const AuthState(status: AuthStatus.unauthenticated);
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      // Primero borrar el token del dispositivo
+      await _ds.logout();
+    } finally {
+      // Aunque falle el servidor, el dispositivo debe salir de la sesión local.
+      state = const AuthState(status: AuthStatus.unauthenticated);
+    }
   }
 }
 

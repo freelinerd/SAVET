@@ -101,6 +101,8 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
             Navigator.pop(context); // cierra el diálogo
             // logout() borra el token del dispositivo y AuthGate redirige al login
             await ref.read(authProvider.notifier).logout();
+            if (!mounted) return;
+            Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
           },
           child: const Text('Sí, cerrar sesión',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
