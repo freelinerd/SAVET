@@ -97,7 +97,7 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 // Acceso publico para la app movil:
-// si Cloudflare Tunnel publica api.veteranosrd.com contra este servidor,
+// si Cloudflare Tunnel publica savet.veteranosrd.com contra este servidor,
 // solo debe exponer rutas /api no administrativas. El panel queda interno.
 const publicApiHosts = (process.env.PUBLIC_API_HOSTS || '')
   .split(',')

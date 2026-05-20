@@ -10,12 +10,13 @@ solo la API necesaria para la aplicacion movil.
 - Servidor de la Hermandad: `192.168.10.3`
 - Backend Node.js: `localhost:3000`
 - Panel web interno: `http://192.168.10.3:3000/admin/`
-- API publica para la app movil: `https://api.veteranosrd.com/api`
+- API publica para la app movil: `https://savet.veteranosrd.com/api`
 - Base de datos: SQL Server `SFA_Pensionado`
 - Acceso publico: Cloudflare Tunnel hacia `http://localhost:3000`
 
-Usaria `api.veteranosrd.com`, no `savet.veteranosrd.com`, porque el subdominio
-debe comunicar claramente que solo publica la API. El panel no debe publicarse.
+Usaremos `savet.veteranosrd.com` para la app movil. Aunque el nombre sea mas
+general, el backend bloquea el panel administrativo cuando la peticion entra por
+ese host publico. El panel no debe publicarse.
 
 ## Proteccion aplicada en el backend
 
@@ -26,7 +27,7 @@ Configurar en `.env`:
 
 ```env
 PORT=3000
-PUBLIC_API_HOSTS=api.veteranosrd.com
+PUBLIC_API_HOSTS=savet.veteranosrd.com
 DEV_MODE=false
 NODE_ENV=production
 SMS_PROVIDER=twilio
@@ -59,7 +60,7 @@ savet-api-hermandad
 Public hostname:
 
 ```text
-api.veteranosrd.com -> http://localhost:3000
+savet.veteranosrd.com -> http://localhost:3000
 ```
 
 En Windows Server, Cloudflare mostrara un comando parecido a:
@@ -81,7 +82,7 @@ crear el CNAME hacia `<TUNNEL_ID>.cfargotunnel.com`.
 La app usa por defecto:
 
 ```text
-https://api.veteranosrd.com/api
+https://savet.veteranosrd.com/api
 ```
 
 Para pruebas locales se puede ejecutar:
@@ -99,8 +100,8 @@ flutter run --dart-define=SAVET_API_BASE_URL=http://192.168.10.3:3000/api
 5. Levantar backend en `localhost:3000`.
 6. Crear el Cloudflare Tunnel hacia `localhost:3000`.
 7. Probar desde fuera de la red:
-   - `https://api.veteranosrd.com/api/auth/login`
-   - `https://api.veteranosrd.com/admin` debe devolver bloqueo o no disponible.
+   - `https://savet.veteranosrd.com/api/auth/login`
+   - `https://savet.veteranosrd.com/admin` debe devolver bloqueo o no disponible.
 8. Probar desde red interna:
    - `http://192.168.10.3:3000/admin/`
 

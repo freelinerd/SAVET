@@ -1,7 +1,7 @@
 /// URL base de la API.
 ///
 /// Produccion:
-///   https://api.veteranosrd.com/api
+///   https://savet.veteranosrd.com/api
 ///
 /// Desarrollo:
 ///   flutter run --dart-define=SAVET_API_BASE_URL=http://TU_IP_LOCAL:3000/api
@@ -10,7 +10,7 @@ class ApiEndpoints {
 
   static const String baseUrl = String.fromEnvironment(
     'SAVET_API_BASE_URL',
-    defaultValue: 'https://api.veteranosrd.com/api',
+    defaultValue: 'https://savet.veteranosrd.com/api',
   );
 
   // Auth
