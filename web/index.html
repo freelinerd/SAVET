@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panel Admin — Hermandad de Veteranos</title>
+<title>Panel Admin | Hermandad de Veteranos</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -39,14 +39,14 @@
     font-size: 14px; 
   }
 
-  /* ── Layout ── */
+  /* Layout */
   #app { display: flex; min-height: 100vh; }
   #sidebar { width: var(--sidebar-w); background: var(--navy); color: white; display: flex; flex-direction: column; position: fixed; top:0; left:0; height:100vh; z-index:100; transition: transform .25s; }
   #sidebar.collapsed { transform: translateX(-100%); }
   #main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; transition: margin .25s; }
   #main.full { margin-left: 0; }
 
-  /* ── Header ── */
+  /* Header */
   #header { height: var(--header-h); background: var(--white); border-bottom: 1px solid var(--g100); display: flex; align-items: center; padding: 0 24px; gap: 16px; position: sticky; top: 0; z-index: 50; }
   #header h1 { font-size: 16px; font-weight: 600; color: var(--navy); }
   .hamburger { background: none; border: none; cursor: pointer; padding: 6px; border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
@@ -56,7 +56,7 @@
   .user-badge { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--g600); }
   .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; }
 
-  /* ── Sidebar ── */
+  /* Sidebar */
   .sidebar-logo { padding: 20px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.12); }
   .sidebar-logo .logo-ring { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); background: var(--navy2); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
   .sidebar-logo h2 { font-size: 13px; font-weight: 600; color: white; line-height: 1.4; }
@@ -72,15 +72,26 @@
   .logout-btn { width: 100%; padding: 9px; border: 1px solid rgba(255,255,255,.2); background: none; color: rgba(255,255,255,.6); border-radius: 7px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; }
   .logout-btn:hover { background: rgba(200,16,46,.2); color: var(--red); border-color: var(--red); }
 
-  /* ── Content area ── */
+  /* Content area */
   #content { padding: 24px; flex: 1; }
   .page { display: none; }
   .page.active { display: block; }
   .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
   .page-title { font-size: 22px; font-weight: 700; color: var(--navy); }
+    .page-title-icon,
+    .section-icon,
+    .stat-icon {
+      display: inline-block;
+      margin-right: 8px;
+      line-height: 1;
+    }
+    .stat-icon {
+      font-size: 14px;
+      vertical-align: -1px;
+    }
   .page-sub { font-size: 13px; color: var(--g600); margin-top: 2px; }
 
-  /* ── Stats grid ── */
+  /* Stats grid */
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 28px; }
   .stat { background: var(--white); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
   .stat-label { font-size: 12px; font-weight: 600; color: var(--g600); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .4px; }
@@ -92,7 +103,7 @@
   .stat.red   .stat-val { color: var(--red); }
   .stat.warn  .stat-val { color: var(--warn); }
 
-  /* ── Table ── */
+  /* Table */
   .table-card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
   .table-toolbar { padding: 16px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--g100); }
   .table-toolbar h3 { font-size: 15px; font-weight: 600; color: var(--text); margin-right: auto; }
@@ -107,7 +118,7 @@
   .td-name { font-weight: 500; }
   .td-sub { font-size: 12px; color: var(--g600); margin-top: 2px; }
 
-  /* ── Badges / Pills ── */
+  /* Badges / Pills */
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .pill.pendiente  { background: var(--wrn-l); color: var(--warn); }
   .pill.en_proceso { background: var(--navy-l); color: var(--navy); }
@@ -118,7 +129,7 @@
   .pill.admin      { background: var(--gold-l); color: #7A5E00; }
   .pill.superadmin { background: var(--navy-l); color: var(--navy); }
 
-  /* ── Buttons ── */
+  /* Buttons */
   .btn { padding: 9px 16px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid; display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
   .btn-primary { background: var(--navy); color: white; }
   .btn-primary:hover { background: var(--navy2); }
@@ -130,7 +141,7 @@
   .btn-danger:hover { background: var(--red-l); }
   .btn-sm { padding: 6px 11px; font-size: 12px; }
 
-  /* ── Modal ── */
+  /* Modal */
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
   .overlay.open { display: flex; }
   .modal { background: var(--white); border-radius: 14px; padding: 28px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
@@ -145,7 +156,7 @@
   .field textarea { resize: vertical; min-height: 80px; }
   .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
 
-  /* ── Login page ── */
+  /* Login page */
   #login-page { 
     min-height: 100vh; 
     display: flex; 
@@ -184,7 +195,7 @@
     border-radius: 50%;
   }
 
-  /* ── Detail view ── */
+  /* Detail view */
   .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
   .detail-row { background: var(--g50); border-radius: 8px; padding: 12px; }
   .detail-key { font-size: 11px; font-weight: 600; color: var(--g600); text-transform: uppercase; margin-bottom: 4px; }
@@ -198,7 +209,7 @@
   .history-text { font-size: 13px; color: var(--text); }
   .history-meta { font-size: 11px; color: var(--g400); margin-top: 2px; }
 
-  /* ── Responsive ── */
+  /* Responsive */
   @media (max-width: 768px) {
     #sidebar { transform: translateX(-100%); }
     #sidebar.open { transform: translateX(0); }
@@ -209,14 +220,14 @@
 </head>
 <body>
 
-<!-- ── LOGIN ─────────────────────────────────────────────────── -->
+<!-- LOGIN -->
 <div id="login-page">
   <div class="login-card">
     <div class="login-logo">
       <div class="ring" style="border: none; background: transparent;"> <img src="../assets/logo_hermandad.png" alt="Logo Institucional" class="brand-logo-img">
       </div>
       <h2>Panel Administrativo</h2>
-      <p>Hermandad de Veteranos · FF.AA. y P.N.</p>
+      <p>Hermandad de Veteranos - FF.AA. y P.N.</p>
     </div>
     <div id="login-error" class="login-error">Usuario o contraseña incorrectos</div>
     <div class="field"><label>Cédula</label>
@@ -234,7 +245,7 @@
   </div>
 </div>
 
-<!-- ── ADMIN SHELL ────────────────────────────────────────────── -->
+<!-- ADMIN SHELL -->
 <div id="app" style="display:none">
   <!-- Sidebar -->
   <aside id="sidebar">
@@ -248,24 +259,24 @@
     <nav class="nav-section">
       <div class="nav-label">Principal</div>
       <div class="nav-item active" onclick="goTo('dashboard')">
-        <span class="nav-icon">📊</span> Dashboard
+        <span class="nav-icon">&#128202;</span> Dashboard
       </div>
       <div class="nav-item" onclick="goTo('requests')">
-        <span class="nav-icon">📋</span> Solicitudes
+        <span class="nav-icon">&#128203;</span> Solicitudes
         <span class="badge-count" id="pending-count">0</span>
       </div>
       <div class="nav-label" style="margin-top:8px">Gestión</div>
       <div class="nav-item" onclick="goTo('users')">
-        <span class="nav-icon">👥</span> Usuarios
+        <span class="nav-icon">&#128101;</span> Usuarios
       </div>
       <div class="nav-label" style="margin-top:8px">Sistema</div>
       <div class="nav-item" onclick="goTo('categories')">
-        <span class="nav-icon">🗂</span> Categorías
+        <span class="nav-icon">&#128450;</span> Categorías
       </div>
     </nav>
     <div class="sidebar-footer">
       <button class="logout-btn" onclick="doLogout()">
-        <span>⬅</span> Cerrar sesión
+        <span>&#11013;</span> Cerrar sesión
       </button>
     </div>
   </aside>
@@ -287,27 +298,27 @@
 
     <div id="content">
 
-      <!-- ── DASHBOARD ── -->
+      <!-- DASHBOARD -->
       <div id="page-dashboard" class="page active">
         <div class="page-header">
           <div>
-            <div class="page-title">Dashboard</div>
+            <div class="page-title"><span class="page-title-icon">&#128202;</span> Dashboard</div>
             <div class="page-sub">Resumen general del sistema</div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">↻ Actualizar</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">&#8635; Actualizar</button>
         </div>
 
         <div class="stats" id="dash-stats">
-          <div class="stat navy"><div class="stat-label">Total solicitudes</div><div class="stat-val" id="s-total">—</div></div>
-          <div class="stat warn"><div class="stat-label">Pendientes</div><div class="stat-val" id="s-pend">—</div></div>
-          <div class="stat navy"><div class="stat-label">En proceso</div><div class="stat-val" id="s-proc">—</div></div>
-          <div class="stat green"><div class="stat-label">Completadas</div><div class="stat-val" id="s-comp">—</div></div>
-          <div class="stat red"><div class="stat-label">Rechazadas</div><div class="stat-val" id="s-rech">—</div></div>
-          <div class="stat gold"><div class="stat-label">Usuarios activos</div><div class="stat-val" id="s-users">—</div></div>
+          <div class="stat navy"><div class="stat-label"><span class="stat-icon">&#128203;</span> Total solicitudes</div><div class="stat-val" id="s-total">-</div></div>
+          <div class="stat warn"><div class="stat-label"><span class="stat-icon">&#9203;</span> Pendientes</div><div class="stat-val" id="s-pend">-</div></div>
+          <div class="stat navy"><div class="stat-label"><span class="stat-icon">&#128295;</span> En proceso</div><div class="stat-val" id="s-proc">-</div></div>
+          <div class="stat green"><div class="stat-label"><span class="stat-icon">&#10003;</span> Completadas</div><div class="stat-val" id="s-comp">-</div></div>
+          <div class="stat red"><div class="stat-label"><span class="stat-icon">&#10007;</span> Rechazadas</div><div class="stat-val" id="s-rech">-</div></div>
+          <div class="stat gold"><div class="stat-label"><span class="stat-icon">&#128101;</span> Usuarios activos</div><div class="stat-val" id="s-users">-</div></div>
         </div>
 
         <div class="table-card">
-          <div class="table-toolbar"><h3>Solicitudes recientes</h3></div>
+          <div class="table-toolbar"><h3><span class="section-icon">&#128338;</span> Solicitudes recientes</h3></div>
           <table>
             <thead><tr><th>ID</th><th>Miembro</th><th>Categoría</th><th>Departamento</th><th>Fecha</th><th>Estado</th></tr></thead>
             <tbody id="recent-tbody">
@@ -317,11 +328,11 @@
         </div>
       </div>
 
-      <!-- ── SOLICITUDES ── -->
+      <!-- SOLICITUDES -->
       <div id="page-requests" class="page">
         <div class="page-header">
           <div>
-            <div class="page-title">Solicitudes</div>
+            <div class="page-title"><span class="page-title-icon">&#128203;</span> Solicitudes</div>
             <div class="page-sub">Gestión y seguimiento de solicitudes</div>
           </div>
         </div>
@@ -344,7 +355,7 @@
               <option>Beneficios y Pagos</option>
               <option>Soporte General</option>
             </select>
-            <button class="btn btn-ghost btn-sm" onclick="loadRequests()">↻</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadRequests()">&#8635;</button>
           </div>
           <table>
             <thead><tr><th>ID</th><th>Miembro</th><th>Categoría</th><th>Departamento</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -355,25 +366,25 @@
         </div>
       </div>
 
-      <!-- ── USUARIOS ── -->
+      <!-- USUARIOS -->
       <div id="page-users" class="page">
         <div class="page-header">
           <div>
-            <div class="page-title">Usuarios</div>
+            <div class="page-title"><span class="page-title-icon">&#128101;</span> Usuarios</div>
             <div class="page-sub">Gestión de miembros y administradores</div>
           </div>
-          <button class="btn btn-primary" onclick="openNewUser()">+ Nuevo usuario</button>
+          <button class="btn btn-primary" onclick="openNewUser()">&#10010; Nuevo usuario</button>
         </div>
         <div class="table-card">
           <div class="table-toolbar">
-            <h3>Todos los usuarios</h3>
+            <h3><span class="section-icon">&#128101;</span> Todos los usuarios</h3>
             <input class="search-box" id="user-search" placeholder="Buscar por nombre o cédula..." oninput="filterUsers()">
             <select class="filter" id="user-filter-rol" onchange="filterUsers()">
               <option value="">Todos los roles</option>
               <option value="member">Miembros</option>
               <option value="admin">Admins</option>
             </select>
-            <button class="btn btn-ghost btn-sm" onclick="loadUsers()">↻</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadUsers()">&#8635;</button>
           </div>
           <table>
             <thead><tr><th>Miembro</th><th>Cédula</th><th>No. Afiliado</th><th>Rango</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -384,10 +395,10 @@
         </div>
       </div>
 
-      <!-- ── CATEGORÍAS ── -->
+      <!-- CATEGORÍAS -->
       <div id="page-categories" class="page">
         <div class="page-header">
-          <div class="page-title">Categorías de servicio</div>
+          <div class="page-title"><span class="page-title-icon">&#128218;</span> Categor&iacute;as de servicio</div>
         </div>
         <div class="table-card">
           <div class="table-toolbar"><h3>Categorías activas</h3></div>
@@ -404,12 +415,12 @@
   </div><!-- /main -->
 </div><!-- /app -->
 
-<!-- ── MODAL: Detalle de solicitud ── -->
+<!-- MODAL: Detalle de solicitud -->
 <div id="modal-request" class="overlay">
   <div class="modal">
     <div class="modal-header">
       <span class="modal-title">Detalle de solicitud</span>
-      <button class="close-btn" onclick="closeModal('modal-request')">×</button>
+      <button class="close-btn" onclick="closeModal('modal-request')">&times;</button>
     </div>
     <div id="modal-req-content"></div>
     <div style="margin-top:20px">
@@ -432,12 +443,12 @@
   </div>
 </div>
 
-<!-- ── MODAL: Nuevo/editar usuario ── -->
+<!-- MODAL: Nuevo/editar usuario -->
 <div id="modal-user" class="overlay">
   <div class="modal">
     <div class="modal-header">
       <span class="modal-title" id="user-modal-title">Nuevo usuario</span>
-      <button class="close-btn" onclick="closeModal('modal-user')">×</button>
+      <button class="close-btn" onclick="closeModal('modal-user')">&times;</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
       <div class="field"><label>Nombre</label><input id="u-nombre" type="text" placeholder="Juan"></div>
@@ -466,9 +477,9 @@
 </div>
 
 <script>
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // CONFIG
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // Cambia esta URL por tu backend desplegado
 const API = 'http://localhost:3000/api';
 let token = localStorage.getItem('herm_token') || null;
@@ -477,9 +488,9 @@ let allRequests = [];
 let allUsers = [];
 let currentRequestId = null;
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // AUTH
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function doLogin() {
   const cedula = document.getElementById('login-cedula').value;
   const pin    = document.getElementById('login-pin').value;
@@ -523,16 +534,16 @@ function enterApp() {
   document.getElementById('app').style.display = 'flex';
   const initials = `${currentUser.nombre[0]}${currentUser.apellido?.[0] || ''}`.toUpperCase();
   document.getElementById('user-initials').textContent = initials;
-  document.getElementById('user-name').textContent = `${currentUser.nombre} · ${currentUser.rol}`;
+  document.getElementById('user-name').textContent = `${currentUser.nombre} - ${currentUser.rol}`;
   loadDashboard();
   loadRequests();
   loadUsers();
   loadCategories();
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // API HELPER
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function apiFetch(path, method = 'GET', body = null, auth = true) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth && token && token !== 'DEMO_TOKEN') headers['Authorization'] = `Bearer ${token}`;
@@ -544,9 +555,9 @@ async function apiFetch(path, method = 'GET', body = null, auth = true) {
   return res.json();
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // NAVIGATION
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 const pageTitles = { dashboard: 'Dashboard', requests: 'Solicitudes', users: 'Usuarios', categories: 'Categorías' };
 
 function goTo(page) {
@@ -564,9 +575,9 @@ function toggleSidebar() {
   else s.classList.toggle('collapsed'), document.getElementById('main').classList.toggle('full');
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // MOCK DATA (used when backend not available)
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 const MOCK_REQUESTS = [
   { _id:'r1', userId:{nombre:'Juan',apellido:'Pérez',cedula:'001-0000000-1'}, categoryId:{nombre:'Médico',departamento:'Médico y Salud'}, descripcion:'Necesito cita con cardiólogo.', estado:'pendiente', departamento:'Médico y Salud', createdAt:'2026-04-15T10:00:00Z', historial:[{estado:'pendiente',comentario:'Solicitud recibida',fecha:'2026-04-15T10:00:00Z'}] },
   { _id:'r2', userId:{nombre:'María',apellido:'González',cedula:'002-0000000-2'}, categoryId:{nombre:'Administrativo',departamento:'Administrativo'}, descripcion:'Actualización de datos bancarios cuenta terminada en 4821.', estado:'en_proceso', departamento:'Administrativo', createdAt:'2026-04-10T09:00:00Z', comentarioAdmin:'Estamos verificando su información.', historial:[{estado:'pendiente',fecha:'2026-04-10T09:00:00Z'},{estado:'en_proceso',comentario:'Estamos verificando su información.',fecha:'2026-04-11T14:00:00Z'}] },
@@ -589,9 +600,9 @@ const MOCK_CATS = [
   {nombre:'Otro',departamento:'Soporte General',activo:true},
 ];
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // DASHBOARD
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function loadDashboard() {
   let requests = allRequests.length ? allRequests : MOCK_REQUESTS;
   const counts = { pendiente:0, en_proceso:0, completado:0, rechazado:0 };
@@ -618,9 +629,9 @@ async function loadDashboard() {
     </tr>`).join('');
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // REQUESTS
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function loadRequests() {
   try {
     const res = await apiFetch('/requests');
@@ -651,7 +662,7 @@ function renderRequests(data) {
     <tr>
       <td style="font-family:monospace;font-size:12px;color:var(--g400)">${r._id.slice(-6).toUpperCase()}</td>
       <td><div class="td-name">${r.userId?.nombre} ${r.userId?.apellido||''}</div><div class="td-sub">${r.userId?.cedula||''}</div></td>
-      <td>${r.categoryId?.nombre||'—'}</td>
+      <td>${r.categoryId?.nombre||'-'}</td>
       <td><span style="font-size:12px;color:var(--g600)">${r.departamento}</span></td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(r.createdAt)}</td>
       <td>${pillHTML(r.estado)}</td>
@@ -676,8 +687,8 @@ function openRequest(id) {
   document.getElementById('modal-req-content').innerHTML = `
     <div class="detail-grid">
       <div class="detail-row"><div class="detail-key">Miembro</div><div class="detail-val">${r.userId?.nombre} ${r.userId?.apellido||''}</div></div>
-      <div class="detail-row"><div class="detail-key">Cédula</div><div class="detail-val">${r.userId?.cedula||'—'}</div></div>
-      <div class="detail-row"><div class="detail-key">Categoría</div><div class="detail-val">${r.categoryId?.nombre||'—'}</div></div>
+      <div class="detail-row"><div class="detail-key">Cédula</div><div class="detail-val">${r.userId?.cedula||'-'}</div></div>
+      <div class="detail-row"><div class="detail-key">Categoría</div><div class="detail-val">${r.categoryId?.nombre||'-'}</div></div>
       <div class="detail-row"><div class="detail-key">Departamento</div><div class="detail-val">${r.departamento}</div></div>
     </div>
     <div class="detail-row" style="margin-bottom:16px">
@@ -712,9 +723,9 @@ async function saveStatus() {
   showToast('Estado actualizado exitosamente');
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // USERS
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function loadUsers() {
   try {
     const res = await apiFetch('/users');
@@ -746,8 +757,8 @@ function renderUsers(data) {
         </div>
       </td>
       <td style="font-family:monospace;font-size:13px">${u.cedula}</td>
-      <td style="font-size:12px;color:var(--g600)">${u.noAfiliado||'—'}</td>
-      <td style="font-size:13px">${u.rango||'—'}</td>
+      <td style="font-size:12px;color:var(--g600)">${u.noAfiliado||'-'}</td>
+      <td style="font-size:13px">${u.rango||'-'}</td>
       <td>${pillHTML(u.rol)}</td>
       <td>${pillHTML(u.activo ? 'activo' : 'inactivo')}</td>
       <td>
@@ -810,9 +821,9 @@ async function toggleUser(id) {
   showToast('Estado de cuenta actualizado');
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // CATEGORIES
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 async function loadCategories() {
   let cats = MOCK_CATS;
   try {
@@ -827,15 +838,15 @@ async function loadCategories() {
     </tr>`).join('');
 }
 
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 // HELPERS
-// ─────────────────────────────────────────────────────────────────
+// ----------------------------------------------------------------
 function pillHTML(estado) {
   const labels = { pendiente:'Pendiente', en_proceso:'En proceso', completado:'Completado', rechazado:'Rechazado', activo:'Activo', inactivo:'Inactivo', member:'Miembro', admin:'Admin', superadmin:'Superadmin' };
   return `<span class="pill ${estado}">${labels[estado]||estado}</span>`;
 }
 function pilLabel(e) { return {pendiente:'Recibido',en_proceso:'En proceso',completado:'Completado',rechazado:'Rechazado'}[e]||e; }
-function fmtDate(d) { if(!d)return'—'; return new Date(d).toLocaleDateString('es-DO',{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDate(d) { if(!d)return'-'; return new Date(d).toLocaleDateString('es-DO',{day:'2-digit',month:'short',year:'numeric'}); }
 
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Admin — Hermandad de Veteranos</title>
+  <title>Panel Admin | Hermandad de Veteranos</title>
   <!-- Agrega esta línea justo debajo del title -->
   <link rel="icon" type="image/png" href="../assets/logo_hermandad.png">
   <style>
@@ -51,7 +51,7 @@
       font-size: 14px;
     }
 
-    /* ── Layout ── */
+    /* Layout */
     #app {
       display: flex;
       min-height: 100vh;
@@ -88,7 +88,7 @@
       margin-left: 0;
     }
 
-    /* ── Header ── */
+    /* Header */
     #header {
       height: var(--header-h);
       background: var(--white);
@@ -159,7 +159,7 @@
       font-size: 13px;
     }
 
-    /* ── Sidebar ── */
+    /* Sidebar */
     .sidebar-logo {
       padding: 20px 20px 16px;
       border-bottom: 1px solid rgba(255, 255, 255, .12);
@@ -269,7 +269,7 @@
       border-color: var(--red);
     }
 
-    /* ── Content area ── */
+    /* Content area */
     #content {
       padding: 24px;
       flex: 1;
@@ -297,6 +297,17 @@
       font-weight: 700;
       color: var(--navy);
     }
+    .page-title-icon,
+    .section-icon,
+    .stat-icon {
+      display: inline-block;
+      margin-right: 8px;
+      line-height: 1;
+    }
+    .stat-icon {
+      font-size: 14px;
+      vertical-align: -1px;
+    }
 
     .page-sub {
       font-size: 13px;
@@ -304,7 +315,7 @@
       margin-top: 2px;
     }
 
-    /* ── Stats grid ── */
+    /* Stats grid */
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -359,7 +370,7 @@
       color: var(--warn);
     }
 
-    /* ── Table ── */
+    /* Table */
     .table-card {
       background: var(--white);
       border-radius: var(--radius);
@@ -448,7 +459,7 @@
       margin-top: 2px;
     }
 
-    /* ── Badges / Pills ── */
+    /* Badges / Pills */
     .pill {
       display: inline-flex;
       align-items: center;
@@ -500,7 +511,7 @@
       color: var(--navy);
     }
 
-    /* ── Buttons ── */
+    /* Buttons */
     .btn {
       padding: 9px 16px;
       border-radius: 7px;
@@ -557,7 +568,7 @@
       font-size: 12px;
     }
 
-    /* ── Modal ── */
+    /* Modal */
     .overlay {
       position: fixed;
       inset: 0;
@@ -647,7 +658,7 @@
       min-height: 80px;
     }
 
-    /* 👇 AGREGA ESTO PARA LA CONTRASEÑA 👇 */
+    /* Password toggle */
     .password-wrapper {
       position: relative;
       display: flex;
@@ -681,7 +692,7 @@
       margin-top: 24px;
     }
 
-    /* ── Login page ── */
+    /* Login page */
     #login-page {
       min-height: 100vh;
       display: flex;
@@ -770,7 +781,7 @@
       border-radius: 50%;
     }
 
-    /* ── Detail view ── */
+    /* Detail view */
     .detail-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -840,7 +851,7 @@
       margin-top: 2px;
     }
 
-    /* ── Responsive ── */
+    /* Responsive */
     @media (max-width: 768px) {
       #sidebar {
         transform: translateX(-100%);
@@ -863,7 +874,7 @@
 
 <body>
 
-  <!-- ── LOGIN ─────────────────────────────────────────────────── -->
+  <!-- LOGIN -->
   <div id="login-page">
     <div class="login-card">
       <div class="login-logo">
@@ -871,7 +882,7 @@
             alt="Logo Institucional" class="brand-logo-img">
         </div>
         <h2>Panel Administrativo</h2>
-        <p>Hermandad de Veteranos Pensionados · FF.AA. y P.N.</p>
+        <p>Hermandad de Veteranos Pensionados - FF.AA. y P.N.</p>
       </div>
       <div id="login-error" class="login-error">Usuario o contraseña incorrectos</div>
       <div class="field"><label>Usuario</label>
@@ -890,7 +901,7 @@
     </div>
   </div>
 
-  <!-- ── ADMIN SHELL ────────────────────────────────────────────── -->
+  <!-- ADMIN SHELL -->
   <div id="change-password-overlay" style="display:none;position:fixed;inset:0;background:rgba(11,44,110,.97);z-index:9999;align-items:center;justify-content:center;padding:20px">
     <div style="background:white;border-radius:16px;padding:32px;width:100%;max-width:420px;box-shadow:0 18px 60px rgba(0,0,0,.25)">
       <div style="text-align:center;margin-bottom:22px">
@@ -920,45 +931,45 @@
       <nav class="nav-section">
         <div class="nav-label">Principal</div>
         <div class="nav-item active" onclick="goTo('dashboard')">
-          <span class="nav-icon">📊</span> Dashboard
+          <span class="nav-icon">&#128202;</span> Dashboard
         </div>
         <div class="nav-item" onclick="goTo('requests')">
-          <span class="nav-icon">📋</span> Solicitudes
+          <span class="nav-icon">&#128203;</span> Solicitudes
           <span class="badge-count" id="pending-count">0</span>
         </div>
         <div class="nav-label" style="margin-top:8px">Gestión</div>
         <div class="nav-item" onclick="goTo('users')">
-          <span class="nav-icon">👥</span> Usuarios
+          <span class="nav-icon">&#128101;</span> Usuarios
         </div>
         <div class="nav-item" onclick="goTo('registros')">
-          <span class="nav-icon">📝</span> Registros
+          <span class="nav-icon">&#128221;</span> Registros
           <span class="badge-count" id="registros-count">0</span>
         </div>
         <div class="nav-label" style="margin-top:8px">Sistema</div>
         <div class="nav-item" onclick="goTo('categories')">
-          <span class="nav-icon">📚</span> Categorías
+          <span class="nav-icon">&#128218;</span> Categorías
         </div>
         <div class="nav-item" onclick="goTo('admins')" id="nav-admins" style="display:none">
-          <span class="nav-icon">👤</span> Admins HVP
+          <span class="nav-icon">&#128100;</span> Admins HVP
         </div>
         <div class="nav-item" onclick="goTo('permisos')" id="nav-permisos" style="display:none">
           <span class="nav-icon">&#128274;</span> Permisos
         </div>
         <div class="nav-item" onclick="goTo('logs')" id="nav-logs" style="display:none">
-          <span class="nav-icon">&#128221;</span> Bitacora
+          <span class="nav-icon">&#128221;</span> Bit&aacute;cora
         </div>
         <div class="nav-item" onclick="goTo('emergencias')">
-          <span class="nav-icon">🚨</span> Emergencias
+          <span class="nav-icon">&#128680;</span> Emergencias
           <span class="badge-count" id="emer-count" style="background:var(--red)">0</span>
         </div>
         <div class="nav-item" onclick="goTo('telemedicina')">
-          <span class="nav-icon">🩺</span> Telemedicina
+          <span class="nav-icon">&#129658;</span> Telemedicina
           <span class="badge-count" id="tele-count">0</span>
         </div>
       </nav>
       <div class="sidebar-footer">
         <button class="logout-btn" onclick="doLogout()">
-          <span>⬅</span> Cerrar sesión
+          <span>&#11013;</span> Cerrar sesión
         </button>
       </div>
     </aside>
@@ -980,46 +991,46 @@
 
       <div id="content">
 
-        <!-- ── DASHBOARD ── -->
+        <!-- DASHBOARD -->
         <div id="page-dashboard" class="page active">
           <div class="page-header">
             <div>
-              <div class="page-title">Dashboard</div>
+              <div class="page-title"><span class="page-title-icon">&#128202;</span> Dashboard</div>
               <div class="page-sub">Resumen general del sistema</div>
             </div>
-            <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">↻ Actualizar</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">&#8635; Actualizar</button>
           </div>
 
           <div class="stats" id="dash-stats">
             <div class="stat navy">
-              <div class="stat-label">Total solicitudes</div>
-              <div class="stat-val" id="s-total">—</div>
+              <div class="stat-label"><span class="stat-icon">&#128203;</span> Total solicitudes</div>
+              <div class="stat-val" id="s-total">-</div>
             </div>
             <div class="stat warn">
-              <div class="stat-label">Pendientes</div>
-              <div class="stat-val" id="s-pend">—</div>
+              <div class="stat-label"><span class="stat-icon">&#9203;</span> Pendientes</div>
+              <div class="stat-val" id="s-pend">-</div>
             </div>
             <div class="stat navy">
-              <div class="stat-label">En proceso</div>
-              <div class="stat-val" id="s-proc">—</div>
+              <div class="stat-label"><span class="stat-icon">&#128295;</span> En proceso</div>
+              <div class="stat-val" id="s-proc">-</div>
             </div>
             <div class="stat green">
-              <div class="stat-label">Completadas</div>
-              <div class="stat-val" id="s-comp">—</div>
+              <div class="stat-label"><span class="stat-icon">&#10003;</span> Completadas</div>
+              <div class="stat-val" id="s-comp">-</div>
             </div>
             <div class="stat red">
-              <div class="stat-label">Rechazadas</div>
-              <div class="stat-val" id="s-rech">—</div>
+              <div class="stat-label"><span class="stat-icon">&#10007;</span> Rechazadas</div>
+              <div class="stat-val" id="s-rech">-</div>
             </div>
             <div class="stat gold">
-              <div class="stat-label">Usuarios activos</div>
-              <div class="stat-val" id="s-users">—</div>
+              <div class="stat-label"><span class="stat-icon">&#128101;</span> Usuarios activos</div>
+              <div class="stat-val" id="s-users">-</div>
             </div>
           </div>
 
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Solicitudes recientes</h3>
+              <h3><span class="section-icon">&#128338;</span> Solicitudes recientes</h3>
             </div>
             <table>
               <thead>
@@ -1041,11 +1052,11 @@
           </div>
         </div>
 
-        <!-- ── SOLICITUDES ── -->
+        <!-- SOLICITUDES -->
         <div id="page-requests" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title">Solicitudes</div>
+              <div class="page-title"><span class="page-title-icon">&#128203;</span> Solicitudes</div>
               <div class="page-sub">Gestión y seguimiento de solicitudes</div>
             </div>
           </div>
@@ -1068,7 +1079,7 @@
                 <option>Beneficios y Pagos</option>
                 <option>Soporte General</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadRequests()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadRequests()">&#8635;</button>
             </div>
             <table>
               <thead>
@@ -1091,18 +1102,18 @@
           </div>
         </div>
 
-        <!-- ── USUARIOS ── -->
+        <!-- USUARIOS -->
         <div id="page-users" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title">Usuarios</div>
+              <div class="page-title"><span class="page-title-icon">&#128101;</span> Usuarios</div>
               <div class="page-sub">Gestión de miembros y administradores</div>
             </div>
-            <button class="btn btn-primary" onclick="openNewUser()">+ Nuevo usuario</button>
+            <button class="btn btn-primary" onclick="openNewUser()">&#10010; Nuevo usuario</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Todos los usuarios</h3>
+              <h3><span class="section-icon">&#128101;</span> Todos los usuarios</h3>
               <input class="search-box" id="user-search" placeholder="Buscar por nombre o cédula..."
                 oninput="filterUsers()">
               <select class="filter" id="user-filter-rol" onchange="filterUsers()">
@@ -1110,7 +1121,7 @@
                 <option value="member">Miembros</option>
                 <option value="admin">Admins</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadUsers()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadUsers()">&#8635;</button>
             </div>
             <table>
               <thead>
@@ -1135,7 +1146,7 @@
 
         <div id="page-registros" class="page">
           <div class="page-header">
-            <div class="page-title">Solicitudes de Registro</div>
+            <div class="page-title"><span class="page-title-icon">&#128221;</span> Solicitudes de Registro</div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
@@ -1146,7 +1157,7 @@
                 <option value="rechazado">Rechazados</option>
                 <option value="todas">Todos</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadRegistros()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadRegistros()">&#8635;</button>
             </div>
             <table>
               <thead>
@@ -1169,19 +1180,19 @@
           </div>
         </div>
 
-        <!-- ── ADMINS HVP ── -->
+        <!-- ADMINS HVP -->
         <div id="page-admins" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title">Administradores HVP</div>
+              <div class="page-title"><span class="page-title-icon">&#128100;</span> Administradores HVP</div>
               <div class="page-sub">Gestión de usuarios del panel administrativo</div>
             </div>
-            <button class="btn btn-primary" onclick="openNewAdmin()">+ Nuevo admin</button>
+            <button class="btn btn-primary" onclick="openNewAdmin()">&#10010; Nuevo admin</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Usuarios del panel</h3>
-              <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">↻ Actualizar</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">&#8635; Actualizar</button>
             </div>
             <table>
               <thead>
@@ -1204,17 +1215,17 @@
           </div>
         </div>
 
-        <!-- ── CATEGORÍAS ── -->
+        <!-- CATEGORÍAS -->
         <div id="page-permisos" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title">Gestion de Permisos</div>
+              <div class="page-title"><span class="page-title-icon">&#128274;</span> Gesti&oacute;n de Permisos</div>
               <div class="page-sub">Roles base y permisos personalizados por administrador</div>
             </div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3>Administradores</h3>
+              <h3><span class="section-icon">&#128100;</span> Administradores</h3>
               <button class="btn btn-ghost btn-sm" onclick="loadAdmins()">Actualizar</button>
             </div>
             <table>
@@ -1239,7 +1250,7 @@
         <div id="page-logs" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title">Bitacora de Acciones</div>
+              <div class="page-title"><span class="page-title-icon">&#128221;</span> Bit&aacute;cora de Acciones</div>
               <div class="page-sub">Registro de operaciones realizadas por usuarios HVP</div>
             </div>
             <button class="btn btn-ghost btn-sm" onclick="loadLogs()">Actualizar</button>
@@ -1281,7 +1292,7 @@
 
         <div id="page-categories" class="page">
           <div class="page-header">
-            <div class="page-title">Categorías de servicio</div>
+            <div class="page-title"><span class="page-title-icon">&#128218;</span> Categor&iacute;as de servicio</div>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
@@ -1305,10 +1316,10 @@
           </div>
         </div>
 
-        <!-- ── EMERGENCIAS ── -->
+        <!-- EMERGENCIAS -->
         <div id="page-emergencias" class="page">
           <div class="page-header">
-            <div class="page-title">Alertas de Emergencia</div>
+            <div class="page-title"><span class="page-title-icon">&#128680;</span> Alertas de Emergencia</div>
             <div class="page-sub">Historial de activaciones del botón SOS</div>
           </div>
           <div class="table-card">
@@ -1321,7 +1332,7 @@
                 <option value="resuelta">Resueltas</option>
                 <option value="falsa_alarma">Falsa alarma</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadEmergencias()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadEmergencias()">&#8635;</button>
             </div>
             <table>
               <thead>
@@ -1344,10 +1355,10 @@
           </div>
         </div>
 
-        <!-- ── TELEMEDICINA ── -->
+        <!-- TELEMEDICINA -->
         <div id="page-telemedicina" class="page">
           <div class="page-header">
-            <div class="page-title">Solicitudes de Telemedicina</div>
+            <div class="page-title"><span class="page-title-icon">&#129658;</span> Solicitudes de Telemedicina</div>
             <div class="page-sub">Gestión de citas y consultas médicas</div>
           </div>
           <div class="table-card">
@@ -1360,7 +1371,7 @@
                 <option value="completada">Completadas</option>
                 <option value="cancelada">Canceladas</option>
               </select>
-              <button class="btn btn-ghost btn-sm" onclick="loadTelemedicina()">↻</button>
+              <button class="btn btn-ghost btn-sm" onclick="loadTelemedicina()">&#8635;</button>
             </div>
             <table>
               <thead>
@@ -1387,12 +1398,12 @@
     </div><!-- /main -->
   </div><!-- /app -->
 
-  <!-- ── MODAL: Detalle de solicitud ── -->
+  <!-- MODAL: Detalle de solicitud -->
   <div id="modal-request" class="overlay">
     <div class="modal">
       <div class="modal-header">
         <span class="modal-title">Detalle de solicitud</span>
-        <button class="close-btn" onclick="closeModal('modal-request')">×</button>
+        <button class="close-btn" onclick="closeModal('modal-request')">&times;</button>
       </div>
       <div id="modal-req-content"></div>
       <div style="margin-top:20px">
@@ -1415,12 +1426,12 @@
     </div>
   </div>
 
-  <!-- ── MODAL: Nuevo/editar usuario ── -->
+  <!-- MODAL: Nuevo/editar usuario -->
   <div id="modal-user" class="overlay">
     <div class="modal">
       <div class="modal-header">
         <span class="modal-title" id="user-modal-title">Nuevo usuario</span>
-        <button class="close-btn" onclick="closeModal('modal-user')">×</button>
+        <button class="close-btn" onclick="closeModal('modal-user')">&times;</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
         <div class="field"><label>Nombre</label><input id="u-nombre" type="text" placeholder="Juan"></div>
@@ -1501,9 +1512,9 @@
   </script>
 
   <script>
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // CONFIG
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     const API_BASE = (location.protocol === 'file:') ? 'http://localhost:3000' : location.origin;
     const API = `${API_BASE}/api`;
     const ADMIN_API = `${API_BASE}/api/admin`;
@@ -1518,10 +1529,10 @@
     let currentRequestId = null;
     const realtimeRefreshTimers = {};
 
-    // ── 🔴 WEBSOCKETS: Inicialización segura y dinámica apuntando al Backend ──
-    // ─────────────────────────────────────────────────────────────────
-    // 🔴 SISTEMA DE ALARMA PERSISTENTE (Llamada Entrante S.O.S)
-    // ─────────────────────────────────────────────────────────────────
+    // Realtime notifications
+    // ----------------------------------------------------------------
+    // Realtime notifications
+    // ----------------------------------------------------------------
     let sosAudio = null;
 
     function triggerSOSAlert(datos) {
@@ -1554,7 +1565,7 @@
       // 3. Inyectar los datos del pensionado y el botón de atender
       alertBox.innerHTML = `
         <div>
-          <div style="font-size:28px;font-weight:900;margin-bottom:5px;letter-spacing:1px">🚨 S.O.S. RECIBIDO 🚨</div>
+          <div style="font-size:28px;font-weight:900;margin-bottom:5px;letter-spacing:1px">&#128680; S.O.S. RECIBIDO &#128680;</div>
           <div style="font-size:16px;opacity:0.9">Emergencia activada por: <b>${datos.nombre}</b></div>
         </div>
         <button onclick="stopSOSAlert()" style="background:white;color:var(--red);border:none;padding:14px 24px;border-radius:8px;font-weight:800;cursor:pointer;font-size:15px;text-transform:uppercase;box-shadow:0 4px 10px rgba(0,0,0,0.2)">
@@ -1579,9 +1590,9 @@
       goTo('emergencias');
     }
 
-    // ─────────────────────────────────────────────────────────────────
-    // 🔴 WEBSOCKETS: Inicialización segura y dinámica
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
+    // Realtime notifications
+    // ----------------------------------------------------------------
     let socket = null;
     if (false && typeof io !== 'undefined') {
       const serverUrl = API.replace('/api', '');
@@ -1589,7 +1600,7 @@
 
       // 1. ESCUCHAR EMERGENCIAS (Usa la alarma agresiva)
       socket.on('nueva_emergencia', (datos) => {
-        console.log("🚨 S.O.S RECIBIDO EN TIEMPO REAL:", datos);
+        console.log("[SOS] S.O.S recibido en tiempo real:", datos);
         if (typeof loadEmergencias === 'function') loadEmergencias();
         if (typeof loadDashboard === 'function') loadDashboard();
 
@@ -1598,35 +1609,35 @@
 
       // 2. ESCUCHAR TELEMEDICINA (Sutil y silencioso)
       socket.on('nueva_telemedicina', (datos) => {
-        console.log("🩺 NUEVA TELEMEDICINA:", datos);
+        console.log("[telemedicina] Nueva solicitud:", datos);
 
         // Refrescar las tablas "detrás de escena"
         if (typeof loadTelemedicina === 'function') loadTelemedicina();
         if (typeof loadDashboard === 'function') loadDashboard();
 
         // Mostrar notificación sutil que desaparece sola
-        showToast(`🩺 Nueva cita de ${datos.tipo} solicitada por ${datos.nombre}`);
+        showToast(`Nueva cita de ${datos.tipo} solicitada por ${datos.nombre}`);
       });
 
       // 3. ESCUCHAR SOLICITUDES GENERALES (Sutil y silencioso)
       socket.on('nueva_solicitud', (datos) => {
-        console.log("📋 NUEVA SOLICITUD:", datos);
+        console.log("[solicitudes] Nueva solicitud:", datos);
 
         // Refrescar las tablas "detrás de escena"
         if (typeof loadRequests === 'function') loadRequests();
         if (typeof loadDashboard === 'function') loadDashboard();
 
         // Mostrar notificación sutil que desaparece sola
-        showToast(`📋 Nueva solicitud para el departamento de ${datos.departamento}`);
+        showToast(`Nueva solicitud para el departamento de ${datos.departamento}`);
       });
 
     } else {
       // La conexion real se abre despues del login.
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // AUTH
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     function initRealtime() {
       if (token === 'DEMO_TOKEN' || typeof io === 'undefined') return;
       if (socket) socket.disconnect();
@@ -1753,7 +1764,7 @@
         return;
       }
 
-      // MODO DEMO — sin backend, para probar el panel visualmente
+      // MODO DEMO - sin backend, para probar el panel visualmente
       if (codigoHVP === 'HVP-ADMIN' && password === 'DEMO') {
         token = 'DEMO_TOKEN';
         currentUser = { nombre: 'Super', apellido: 'Administrador', rol: 'superadmin', codigoHVP: 'HVP-ADMIN' };
@@ -1761,7 +1772,7 @@
         return;
       }
 
-      // LOGIN REAL — llama al backend
+      // LOGIN REAL - llama al backend
       try {
         const res = await apiFetchAdmin('/auth/login', 'POST', { codigoHVP, password }, false);
         if (res.ok) {
@@ -1919,9 +1930,9 @@
       resetInactivityTimer();
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // API HELPER
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function apiFetch(path, method = 'GET', body = null, auth = true) {
       const headers = { 'Content-Type': 'application/json' };
       if (auth && token && token !== 'DEMO_TOKEN') headers['Authorization'] = `Bearer ${token}`;
@@ -1935,8 +1946,8 @@
       return data;
     }
 
-    // ─────────────────────────────────────────────────────────────────
-    // ── Admin API helper ─────────────────────────────────────────────
+    // ----------------------------------------------------------------
+    // Admin API helper
     async function apiFetchAdmin(path, method = 'GET', body = null, auth = true) {
       const headers = { 'Content-Type': 'application/json' };
       if (auth && token && token !== 'DEMO_TOKEN') headers['Authorization'] = `Bearer ${token}`;
@@ -1949,7 +1960,7 @@
     }
 
     // NAVIGATION
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     const pageTitles = {
       dashboard: 'Dashboard',
       requests: 'Solicitudes',
@@ -1957,10 +1968,10 @@
       categories: 'Categorías',
       registros: 'Solicitudes de Registro',
       admins: 'Administradores HVP',
-      permisos: 'Gestion de Permisos',
+      permisos: 'Gestión de Permisos',
       emergencias: 'Emergencias SOS',
       telemedicina: 'Telemedicina',
-      logs: 'Bitacora'
+      logs: 'Bitácora'
     };
 
     function goTo(page) {
@@ -1982,9 +1993,9 @@
       else s.classList.toggle('collapsed'), document.getElementById('main').classList.toggle('full');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // MOCK DATA (used when backend not available)
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     const MOCK_REQUESTS = [
       { _id: 'r1', userId: { nombre: 'Juan', apellido: 'Pérez', cedula: '001-0000000-1' }, categoryId: { nombre: 'Médico', departamento: 'Médico y Salud' }, descripcion: 'Necesito cita con cardiólogo.', estado: 'pendiente', departamento: 'Médico y Salud', createdAt: '2026-04-15T10:00:00Z', historial: [{ estado: 'pendiente', comentario: 'Solicitud recibida', fecha: '2026-04-15T10:00:00Z' }] },
       { _id: 'r2', userId: { nombre: 'María', apellido: 'González', cedula: '002-0000000-2' }, categoryId: { nombre: 'Administrativo', departamento: 'Administrativo' }, descripcion: 'Actualización de datos bancarios cuenta terminada en 4821.', estado: 'en_proceso', departamento: 'Administrativo', createdAt: '2026-04-10T09:00:00Z', comentarioAdmin: 'Estamos verificando su información.', historial: [{ estado: 'pendiente', fecha: '2026-04-10T09:00:00Z' }, { estado: 'en_proceso', comentario: 'Estamos verificando su información.', fecha: '2026-04-11T14:00:00Z' }] },
@@ -2007,9 +2018,9 @@
       { nombre: 'Otro', departamento: 'Soporte General', activo: true },
     ];
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // DASHBOARD
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function loadDashboard() {
       let requests = allRequests.length ? allRequests : MOCK_REQUESTS;
       const counts = { pendiente: 0, en_proceso: 0, completado: 0, rechazado: 0 };
@@ -2026,8 +2037,8 @@
       const tbody = document.getElementById('recent-tbody');
       const recent = [...requests].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
       tbody.innerHTML = recent.map(r => {
-        const rid = r.id || r._id || '—';
-        const nom = r.miembro?.nombre || r.userId?.nombre || '—';
+        const rid = r.id || r._id || '-';
+        const nom = r.miembro?.nombre || r.userId?.nombre || '-';
         const apell = r.miembro?.apellido || r.userId?.apellido || '';
         const ced = r.cedulaUsuario || r.userId?.cedula || '';
         const cat = r.categoria?.nombre || r.categoryId?.nombre || r.departamento;
@@ -2044,9 +2055,9 @@
       }).join('');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // REQUESTS
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function loadRequests() {
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/requests');
@@ -2079,12 +2090,12 @@
 
       tbody.innerHTML = data.map(r => {
         // Soporta formato real (PostgreSQL) y mock (MongoDB)
-        const rid = r.id || r._id || '—';
+        const rid = r.id || r._id || '-';
         const ridStr = String(rid).padStart(4, '0');
-        const nombre = r.miembro?.nombre || r.userId?.nombre || '—';
+        const nombre = r.miembro?.nombre || r.userId?.nombre || '-';
         const apell = r.miembro?.apellido || r.userId?.apellido || '';
         const cedula = r.cedulaUsuario || r.userId?.cedula || '';
-        const catNom = r.categoria?.nombre || r.categoryId?.nombre || '—';
+        const catNom = r.categoria?.nombre || r.categoryId?.nombre || '-';
         const fecha = r.created_at || r.createdAt;
 
         return `
@@ -2119,10 +2130,10 @@
     </div>`).join('') || '<p style="color:var(--g400);font-size:13px">Sin historial</p>';
 
       // Extraemos los datos con seguridad
-      const mNombre = r.miembro?.nombre || r.userId?.nombre || '—';
+      const mNombre = r.miembro?.nombre || r.userId?.nombre || '-';
       const mApell = r.miembro?.apellido || r.userId?.apellido || '';
-      const mCedula = r.cedulaUsuario || r.userId?.cedula || '—';
-      const catNom = r.categoria?.nombre || r.categoryId?.nombre || '—';
+      const mCedula = r.cedulaUsuario || r.userId?.cedula || '-';
+      const catNom = r.categoria?.nombre || r.categoryId?.nombre || '-';
 
       document.getElementById('modal-req-content').innerHTML = `
     <div class="detail-grid">
@@ -2145,7 +2156,7 @@
       const estado = document.getElementById('new-status').value;
       const comentario = document.getElementById('admin-comment').value.trim(); // .trim() evita que engañen al sistema con espacios en blanco
 
-      // ── VALIDACIÓN DE COMENTARIO OBLIGATORIO ──
+      // VALIDACIÓN DE COMENTARIO OBLIGATORIO
       if ((estado === 'completado' || estado === 'rechazado') && comentario === '') {
         showToast('Debe escribir un comentario al completar o rechazar la solicitud');
         document.getElementById('admin-comment').focus(); // Resalta el cuadro de texto
@@ -2170,9 +2181,9 @@
       showToast('Estado actualizado exitosamente');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // USERS
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function loadUsers() {
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/app-users');
@@ -2207,9 +2218,9 @@
           const apell = u.apellido || u.miembro?.apellido || '';
           const email = u.email || u.miembro?.email || '';
           const toggleKey = encodeURIComponent(u.cedula || u.cedulaUsuario || uid);
-          const cedula = u.cedula || u.cedulaUsuario || '—';
-          const afiliado = u.noAfiliado || u.miembro?.noAfiliado || '—';
-          const rango = u.rango || u.miembro?.rango || '—';
+          const cedula = u.cedula || u.cedulaUsuario || '-';
+          const afiliado = u.noAfiliado || u.miembro?.noAfiliado || '-';
+          const rango = u.rango || u.miembro?.rango || '-';
 
           // 2. Prevenimos el error del avatar si el nombre viene vacío
           const inicialN = (nom && nom.length > 0) ? nom[0].toUpperCase() : 'U';
@@ -2308,9 +2319,9 @@
       showToast('Estado de cuenta actualizado');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // CATEGORIES
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function loadSistema() {
       try {
         const [rolesRes, permisosRes] = await Promise.all([
@@ -2552,9 +2563,9 @@
     </tr>`).join('');
     }
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // HELPERS
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     async function toggleCategory(id) {
       try {
         const res = await apiFetchAdmin(`/categories/${id}/toggle`, 'PATCH');
@@ -2607,7 +2618,7 @@
     }
     function pilLabel(e) { return { pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado' }[e] || e; }
     function fmtDate(d) {
-      if (!d) return '—'; return new Date(d).toLocaleDateString('es-DO', {
+      if (!d) return '-'; return new Date(d).toLocaleDateString('es-DO', {
         day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit',   // Agrega la hora
         minute: '2-digit', // Agrega los minutos
         hour12: true
@@ -2669,10 +2680,10 @@
     <tr style="${e.estado === 'activa' ? 'background:var(--red-l)' : ''}">
       <td style="font-family:monospace;color:var(--g400)">#${String(e.id).padStart(4, '0')}</td>
       <td><div class="td-name">${e.nombre}</div><div class="td-sub">${e.cedula}</div></td>
-      <td style="font-size:13px">${e.telefono || '—'}</td>
+      <td style="font-size:13px">${e.telefono || '-'}</td>
       <td>
         ${e.latitud && e.latitud !== 0
-          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">📍 Ver en mapa</a>`
+          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">&#128205; Ver en mapa</a>`
           : `<span style="color:var(--g400);font-size:12px">Sin GPS</span>`}
       </td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(e.creadaEn)}</td>
@@ -2686,7 +2697,7 @@
             <option value="resuelta">Resuelta</option>
             <option value="falsa_alarma">Falsa alarma</option>
           </select>` :
-          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor || '—'}</span>`}
+          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor || '-'}</span>`}
       </td>
     </tr>`).join('');
     }
@@ -2728,14 +2739,14 @@
       <td style="font-family:monospace;color:var(--g400)">#${String(t.id).padStart(4, '0')}</td>
       <td><div class="td-name">${t.nombre}</div><div class="td-sub">${t.cedula}</div></td>
       <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${t.tipoConsulta || t.tipo_consulta}</span></td>
-      <td style="font-size:13px">${t.fechaDeseada || t.fecha_deseada || '—'}</td>
+      <td style="font-size:13px">${t.fechaDeseada || t.fecha_deseada || '-'}</td>
       <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.descripcion}">${t.descripcion}</td>
       <td>${pillHTML(t.estado)}</td>
       <td>
         ${t.estado === 'pendiente' ? `
           <button class="btn btn-primary btn-sm" onclick="confirmarConsulta(${t.id})">Confirmar</button>
           <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado || t.medico_asignado || '—'}</span>`}
+        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado || t.medico_asignado || '-'}</span>`}
       </td>
     </tr>`).join('');
     }
@@ -2774,9 +2785,9 @@
     // Enter en login
     document.getElementById('login-pin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     // AUTO-LOGOUT POR INACTIVIDAD (SEGURIDAD)
-    // ─────────────────────────────────────────────────────────────────
+    // ----------------------------------------------------------------
     let inactivityTimer;
     const MINUTOS_INACTIVIDAD = 15; // Tiempo límite
     const TIME_LIMIT = MINUTOS_INACTIVIDAD * 60 * 1000; // Convertido a milisegundos
@@ -2825,15 +2836,15 @@
     <tr>
       <td style="font-family:monospace">${r.cedula}</td>
       <td><div class="td-name">${r.nombre} ${r.apellido}</div></td>
-      <td style="font-size:13px">${r.rango || '—'}</td>
-      <td style="font-size:12px;color:var(--g600)">${r.institucion || '—'}</td>
+      <td style="font-size:13px">${r.rango || '-'}</td>
+      <td style="font-size:12px;color:var(--g600)">${r.institucion || '-'}</td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(r.creadaEn)}</td>
       <td>${pillHTML(r.estado)}</td>
       <td>
         ${r.estado === 'pendiente' ? `
-          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">✓ Aprobar</button>
-          <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">✗ Rechazar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || '—'}</span>`}
+          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">&#10003; Aprobar</button>
+          <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">&#10007; Rechazar</button>
+        ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || '-'}</span>`}
       </td>
     </tr>`).join('');
     }
@@ -2842,7 +2853,7 @@
       if (!confirm(`¿Aprobar el registro de ${nombre}?`)) return;
       try {
         const res = await apiFetch(`/registro/admin/${id}/aprobar`, 'POST', {});
-        if (res.ok) { await loadRegistros(); showToast(`✅ ${res.message}`); }
+        if (res.ok) { await loadRegistros(); showToast(`Listo: ${res.message}`); }
         else showToast(res.message || 'Error al aprobar');
       } catch { showToast('Error de conexión'); }
     }
