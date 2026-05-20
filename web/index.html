@@ -305,7 +305,7 @@
             <div class="page-title"><span class="page-title-icon">&#128202;</span> Dashboard</div>
             <div class="page-sub">Resumen general del sistema</div>
           </div>
-          <button class="btn btn-ghost btn-sm" onclick="loadDashboard()">&#8635; Actualizar</button>
+          <button class="btn btn-ghost btn-sm" onclick="refreshDashboard()">&#8635; Actualizar</button>
         </div>
 
         <div class="stats" id="dash-stats">
@@ -537,7 +537,6 @@ function enterApp() {
   const initials = `${currentUser.nombre[0]}${currentUser.apellido?.[0] || ''}`.toUpperCase();
   document.getElementById('user-initials').textContent = initials;
   document.getElementById('user-name').textContent = `${currentUser.nombre} - ${currentUser.rol}`;
-  loadDashboard();
   loadRequests();
   loadUsers();
   loadCategories();
@@ -637,6 +636,18 @@ function setMockRequests() {
   usingMockRequests = true;
 }
 
+function isDemoMode() {
+  return token === 'DEMO_TOKEN';
+}
+
+async function refreshDashboard() {
+  await Promise.all([
+    loadRequests(false),
+    loadUsers(false),
+  ]);
+  loadDashboard();
+}
+
 // ----------------------------------------------------------------
 // DASHBOARD
 // ----------------------------------------------------------------
@@ -673,14 +684,27 @@ async function loadDashboard() {
 // ----------------------------------------------------------------
 // REQUESTS
 // ----------------------------------------------------------------
-async function loadRequests() {
+async function loadRequests(refreshDashboardAfter = true) {
   try {
+    if (isDemoMode()) {
+      setMockRequests();
+      renderRequests(requestSource());
+      if (refreshDashboardAfter) loadDashboard();
+      return;
+    }
+
     const res = await apiFetch('/requests');
     if (res.ok) setRealRequests(res.data.requests);
-    else setMockRequests();
-  } catch { setMockRequests(); }
+    else {
+      setRealRequests([]);
+      showToast(res.message || 'No se pudieron cargar solicitudes reales');
+    }
+  } catch {
+    setRealRequests([]);
+    showToast('No se pudieron cargar solicitudes reales');
+  }
   renderRequests(requestSource());
-  loadDashboard();
+  if (refreshDashboardAfter) loadDashboard();
 }
 
 function filterRequests() {
@@ -760,11 +784,18 @@ async function saveStatus() {
     } else if (usingMockRequests) {
       const idx = MOCK_REQUESTS.findIndex(r => r._id === currentRequestId);
       if (idx > -1) { MOCK_REQUESTS[idx].estado = estado; MOCK_REQUESTS[idx].comentarioAdmin = comentario; }
+    } else {
+      showToast(res.message || 'No se pudo actualizar la solicitud real');
+      return;
     }
   } catch {
-    // En modo demo, actualizamos el mock local
-    const idx = MOCK_REQUESTS.findIndex(r => r._id === currentRequestId);
-    if (idx > -1) { MOCK_REQUESTS[idx].estado = estado; MOCK_REQUESTS[idx].comentarioAdmin = comentario; }
+    if (usingMockRequests) {
+      const idx = MOCK_REQUESTS.findIndex(r => r._id === currentRequestId);
+      if (idx > -1) { MOCK_REQUESTS[idx].estado = estado; MOCK_REQUESTS[idx].comentarioAdmin = comentario; }
+    } else {
+      showToast('No se pudo actualizar la solicitud real');
+      return;
+    }
   }
 
   closeModal('modal-request');
@@ -776,22 +807,32 @@ async function saveStatus() {
 // ----------------------------------------------------------------
 // USERS
 // ----------------------------------------------------------------
-async function loadUsers() {
+async function loadUsers(refreshDashboardAfter = true) {
   try {
+    if (isDemoMode()) {
+      allUsers = [];
+      usingMockUsers = true;
+      renderUsers(userSource());
+      if (refreshDashboardAfter) loadDashboard();
+      return;
+    }
+
     const res = await apiFetch('/users');
     if (res.ok) {
       allUsers = Array.isArray(res.data.users) ? res.data.users : [];
       usingMockUsers = false;
     } else {
       allUsers = [];
-      usingMockUsers = true;
+      usingMockUsers = false;
+      showToast(res.message || 'No se pudieron cargar usuarios reales');
     }
   } catch {
     allUsers = [];
-    usingMockUsers = true;
+    usingMockUsers = false;
+    showToast('No se pudieron cargar usuarios reales');
   }
   renderUsers(userSource());
-  loadDashboard();
+  if (refreshDashboardAfter) loadDashboard();
 }
 
 function filterUsers() {
@@ -884,11 +925,20 @@ async function toggleUser(id) {
 // CATEGORIES
 // ----------------------------------------------------------------
 async function loadCategories() {
-  let cats = MOCK_CATS;
+  let cats = isDemoMode() ? MOCK_CATS : [];
   try {
-    const res = await apiFetch('/categories');
-    if (res.ok) cats = res.data.categories;
-  } catch {}
+    if (!isDemoMode()) {
+      const res = await apiFetch('/categories');
+      if (res.ok) cats = Array.isArray(res.data.categories) ? res.data.categories : [];
+      else showToast(res.message || 'No se pudieron cargar categorías reales');
+    }
+  } catch {
+    if (!isDemoMode()) showToast('No se pudieron cargar categorías reales');
+  }
+  if (!cats.length) {
+    document.getElementById('cat-tbody').innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--g400);padding:24px">No hay categorías</td></tr>`;
+    return;
+  }
   document.getElementById('cat-tbody').innerHTML = cats.map(c => `
     <tr>
       <td><span style="font-weight:500">${c.nombre}</span></td>
