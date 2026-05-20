@@ -969,7 +969,7 @@
       </nav>
       <div class="sidebar-footer">
         <button class="logout-btn" onclick="doLogout()">
-          <span>&#11013;</span> Cerrar sesión
+          <span>&#9211;</span> Cerrar sesión
         </button>
       </div>
     </aside>
@@ -1522,6 +1522,8 @@
     let currentUser = null;
     let allRequests = [];
     let allUsers = [];
+    let usingMockRequests = false;
+    let usingMockUsers = false;
     let allAdmins = [];
     let allLogs = [];
     let todosLosRoles = [];
@@ -2018,11 +2020,46 @@
       { nombre: 'Otro', departamento: 'Soporte General', activo: true },
     ];
 
+    function requestSource() {
+      return usingMockRequests ? MOCK_REQUESTS : allRequests;
+    }
+
+    function userSource() {
+      return usingMockUsers ? MOCK_USERS : allUsers;
+    }
+
+    function requestIdOf(r) {
+      return String(r?.id ?? r?._id ?? '');
+    }
+
+    function requestDateOf(r) {
+      return r?.created_at || r?.createdAt || '';
+    }
+
+    function memberSearchText(r) {
+      return `${r.miembro?.nombre || r.userId?.nombre || ''} ${r.miembro?.apellido || r.userId?.apellido || ''} ${r.cedulaUsuario || r.userId?.cedula || ''}`.toLowerCase();
+    }
+
+    function findRequest(id) {
+      const rid = String(id);
+      return requestSource().find(x => requestIdOf(x) === rid);
+    }
+
+    function setRealRequests(requests) {
+      allRequests = Array.isArray(requests) ? requests : [];
+      usingMockRequests = false;
+    }
+
+    function setMockRequests() {
+      allRequests = [];
+      usingMockRequests = true;
+    }
+
     // ----------------------------------------------------------------
     // DASHBOARD
     // ----------------------------------------------------------------
     async function loadDashboard() {
-      let requests = allRequests.length ? allRequests : MOCK_REQUESTS;
+      const requests = requestSource();
       const counts = { pendiente: 0, en_proceso: 0, completado: 0, rechazado: 0 };
       requests.forEach(r => counts[r.estado] = (counts[r.estado] || 0) + 1);
 
@@ -2031,11 +2068,15 @@
       document.getElementById('s-proc').textContent = counts.en_proceso;
       document.getElementById('s-comp').textContent = counts.completado;
       document.getElementById('s-rech').textContent = counts.rechazado;
-      document.getElementById('s-users').textContent = allUsers.length || MOCK_USERS.length;
+      document.getElementById('s-users').textContent = userSource().length;
       document.getElementById('pending-count').textContent = counts.pendiente;
 
       const tbody = document.getElementById('recent-tbody');
-      const recent = [...requests].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
+      const recent = [...requests].sort((a, b) => new Date(requestDateOf(b)) - new Date(requestDateOf(a))).slice(0, 5);
+      if (!recent.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No hay solicitudes recientes</td></tr>`;
+        return;
+      }
       tbody.innerHTML = recent.map(r => {
         const rid = r.id || r._id || '-';
         const nom = r.miembro?.nombre || r.userId?.nombre || '-';
@@ -2061,10 +2102,10 @@
     async function loadRequests() {
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/requests');
-        if (res.ok) allRequests = res.data.requests;
-        else allRequests = MOCK_REQUESTS;
-      } catch { allRequests = MOCK_REQUESTS; }
-      renderRequests(allRequests);
+        if (res.ok) setRealRequests(res.data.requests);
+        else setMockRequests();
+      } catch { setMockRequests(); }
+      renderRequests(requestSource());
       loadDashboard();
     }
 
@@ -2072,8 +2113,8 @@
       const q = document.getElementById('req-search').value.toLowerCase();
       const est = document.getElementById('req-filter-estado').value;
       const depto = document.getElementById('req-filter-depto').value;
-      const data = (allRequests.length ? allRequests : MOCK_REQUESTS).filter(r => {
-        const name = `${r.userId?.nombre || ''} ${r.userId?.apellido || ''} ${r.userId?.cedula || ''}`.toLowerCase();
+      const data = requestSource().filter(r => {
+        const name = memberSearchText(r);
         return (!q || name.includes(q))
           && (!est || r.estado === est)
           && (!depto || r.departamento === depto);
@@ -2113,11 +2154,7 @@
 
     function openRequest(id) {
       currentRequestId = id;
-      // Busca por id (backend real) o _id (mock)
-      const rid = String(id);
-      const r = (allRequests.length ? allRequests : MOCK_REQUESTS).find(
-        x => String(x.id) === rid || String(x._id) === rid
-      );
+      const r = findRequest(id);
       if (!r) return;
 
       document.getElementById('new-status').value = r.estado;
@@ -2166,8 +2203,12 @@
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin(`/requests/${currentRequestId}/status`, 'PUT', { estado, comentario });
         if (res.ok) {
-          const idx = allRequests.findIndex(r => r._id === currentRequestId);
-          if (idx > -1) { allRequests[idx].estado = estado; allRequests[idx].comentarioAdmin = comentario; }
+          const idx = allRequests.findIndex(r => requestIdOf(r) === String(currentRequestId));
+          if (idx > -1) allRequests[idx] = res.data.solicitud || { ...allRequests[idx], estado, comentarioAdmin: comentario };
+          usingMockRequests = false;
+        } else if (usingMockRequests) {
+          const idx = MOCK_REQUESTS.findIndex(r => r._id === currentRequestId);
+          if (idx > -1) { MOCK_REQUESTS[idx].estado = estado; MOCK_REQUESTS[idx].comentarioAdmin = comentario; }
         }
       } catch {
         // En modo demo, actualizamos el mock local
@@ -2176,7 +2217,7 @@
       }
 
       closeModal('modal-request');
-      renderRequests(allRequests.length ? allRequests : MOCK_REQUESTS);
+      renderRequests(requestSource());
       loadDashboard();
       showToast('Estado actualizado exitosamente');
     }
@@ -2187,16 +2228,25 @@
     async function loadUsers() {
       try {
         const res = token === 'DEMO_TOKEN' ? { ok: false } : await apiFetchAdmin('/app-users');
-        if (res.ok) allUsers = res.data.users;
-        else allUsers = MOCK_USERS;
-      } catch { allUsers = MOCK_USERS; }
-      renderUsers(allUsers);
+        if (res.ok) {
+          allUsers = Array.isArray(res.data.users) ? res.data.users : [];
+          usingMockUsers = false;
+        } else {
+          allUsers = [];
+          usingMockUsers = true;
+        }
+      } catch {
+        allUsers = [];
+        usingMockUsers = true;
+      }
+      renderUsers(userSource());
+      loadDashboard();
     }
 
     function filterUsers() {
       const q = document.getElementById('user-search').value.toLowerCase();
       const rol = document.getElementById('user-filter-rol').value;
-      const data = (allUsers.length ? allUsers : MOCK_USERS).filter(u => {
+      const data = userSource().filter(u => {
         const s = `${u.nombre} ${u.apellido} ${u.cedula} ${u.noAfiliado || ''}`.toLowerCase();
         return (!q || s.includes(q)) && (!rol || u.rol === rol);
       });
@@ -2260,7 +2310,7 @@
     function openEditUser(id) {
       const uid = String(id);
       // Buscamos sin importar si el campo se llama id o _id
-      const u = (allUsers.length ? allUsers : MOCK_USERS).find(x => String(x.id) === uid || String(x._id) === uid);
+      const u = userSource().find(x => String(x.id) === uid || String(x._id) === uid);
       if (!u) return;
 
       document.getElementById('user-modal-title').textContent = 'Editar usuario';
@@ -2310,12 +2360,12 @@
       }
 
       const uid = decodeURIComponent(String(id));
-      const u = (allUsers.length ? allUsers : MOCK_USERS).find(x =>
+      const u = userSource().find(x =>
         String(x.id) === uid || String(x._id) === uid || String(x.cedula) === uid || String(x.cedulaUsuario) === uid
       );
       if (u) u.activo = !u.activo;
 
-      renderUsers(allUsers.length ? allUsers : MOCK_USERS);
+      renderUsers(userSource());
       showToast('Estado de cuenta actualizado');
     }
 
