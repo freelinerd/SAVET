@@ -13,6 +13,7 @@ const { connectDB, sequelize } = require('./src/config/database');
 const AdminUser = require('./src/models/AdminUser');
 require('./src/models/AdminAuditLog');
 require('./src/models/AppServiceSubscription');
+require('./src/models/AppVerificationCode');
 const { PERMISOS } = require('./src/utils/permisos');
 const { authRouter, requestRouter, categoryRouter, userRouter } = require('./src/routes/index');
 const chatRouter = require('./src/routes/chat.routes');
@@ -94,6 +95,34 @@ app.use(cors({
 
 app.use(express.json());
 app.use(morgan('dev'));
+
+// Acceso publico para la app movil:
+// si Cloudflare Tunnel publica api.veteranosrd.com contra este servidor,
+// solo debe exponer rutas /api no administrativas. El panel queda interno.
+const publicApiHosts = (process.env.PUBLIC_API_HOSTS || '')
+  .split(',')
+  .map(h => h.trim().toLowerCase())
+  .filter(Boolean);
+
+app.use((req, res, next) => {
+  const host = req.hostname?.toLowerCase();
+  if (!host || !publicApiHosts.includes(host)) return next();
+
+  const pathName = req.path.toLowerCase();
+  const isPublicApiPath = pathName.startsWith('/api/');
+  const isBlockedPublicPath =
+    pathName.startsWith('/api/admin') ||
+    pathName.startsWith('/admin') ||
+    pathName.startsWith('/assets') ||
+    pathName.startsWith('/socket.io');
+
+  if (!isPublicApiPath || isBlockedPublicPath) {
+    return res.status(404).json({ ok: false, message: 'Ruta no disponible en acceso publico' });
+  }
+
+  return next();
+});
+
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
 app.use('/assets', express.static(path.join(__dirname, '../assets')));
 

@@ -14,6 +14,7 @@ require('../models/User');
 require('../models/AdminUser');   // ← nuevo
 require('../models/AdminAuditLog');
 require('../models/AppServiceSubscription');
+require('../models/AppVerificationCode');
 require('../models/Category');
 require('../models/Request');
 require('../models/RequestHistory');

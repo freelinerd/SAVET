@@ -1,125 +1,195 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:convert';
 import 'package:http/http.dart' as http;
+
+import '/core/constants/api_endpoints.dart';
 import '/core/constants/app_colors.dart';
 import '/core/constants/app_styles.dart';
-import '/core/constants/api_endpoints.dart';
 
-/// Pantalla de registro de primer acceso.
-/// Flujo de 3 pasos:
-///   1. Ingresar cédula → backend valida contra Cooperativa.Socio
-///   2. Ver perfil precargado → elegir PIN
-///   3. Confirmación — solicitud enviada, esperando aprobación
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({Key? key}) : super(key: key);
+  const RegisterScreen({super.key});
+
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  int _paso = 1; // 1 = cédula, 2 = confirmar + PIN, 3 = éxito/pendiente
+  int _paso = 1;
 
-  // Paso 1
   final _cedulaController = TextEditingController();
-  bool  _validando  = false;
-  String? _errorCedula;
-
-  // Datos del perfil precargado desde la Hermandad
-  Map<String, dynamic>? _perfil;
-
-  // Paso 2
-  final _pinController        = TextEditingController();
+  final _codigoController = TextEditingController();
+  final _pinController = TextEditingController();
   final _confirmarPinController = TextEditingController();
-  bool  _enviando   = false;
-  bool  _pinVisible = false;
-  String? _errorPin;
 
-  // Paso 3
-  String? _mensajeExito;
-  bool    _fueRechazado = false;
-  String? _motivoRechazo;
+  Map<String, dynamic>? _perfil;
+  String? _telefonoMascara;
+  String? _mensaje;
+  String? _error;
+  String? _codigoPrueba;
 
-  // ── API helpers ─────────────────────────────────────────────────
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
-    final res = await http.post(
-      Uri.parse('${ApiEndpoints.baseUrl}$path'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    ).timeout(const Duration(seconds: 12));
+  bool _cargando = false;
+  bool _pinVisible = false;
+
+  Future<Map<String, dynamic>> _post(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await http
+        .post(
+          Uri.parse('${ApiEndpoints.baseUrl}$path'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+
     return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
   }
 
-  // ── Paso 1: Validar cédula ───────────────────────────────────────
   Future<void> _validarCedula() async {
     final cedula = _cedulaController.text.trim();
     if (cedula.isEmpty) {
-      setState(() => _errorCedula = 'Ingrese su número de cédula');
+      setState(() => _error = 'Ingrese su numero de cedula.');
       return;
     }
-    setState(() { _validando = true; _errorCedula = null; });
+
+    setState(() {
+      _cargando = true;
+      _error = null;
+      _mensaje = null;
+    });
 
     try {
       final res = await _post('/registro/validar', {'cedula': cedula});
+      if (!mounted) return;
+
       if (res['ok'] == true) {
         final perfil = res['data']['perfil'] as Map<String, dynamic>;
         setState(() {
-          _perfil           = perfil;
-          _fueRechazado     = perfil['fueRechazado'] == true;
-          _motivoRechazo    = perfil['motivoRechazo'] as String?;
-          _paso             = 2;
+          _perfil = perfil;
+          _telefonoMascara = perfil['telefonoMascara'] as String?;
+          _paso = 2;
         });
       } else {
-        setState(() => _errorCedula = res['message'] as String? ?? 'Error desconocido');
+        setState(() => _error =
+            res['message'] as String? ?? 'No pudimos validar su cedula.');
       }
     } catch (_) {
-      setState(() => _errorCedula = 'No se pudo conectar. Verifique su conexión.');
+      if (!mounted) return;
+      setState(() => _error =
+          'No pudimos conectar. Revise su internet e intente otra vez.');
     } finally {
-      setState(() => _validando = false);
+      if (mounted) setState(() => _cargando = false);
     }
   }
 
-  // ── Paso 2: Enviar solicitud ─────────────────────────────────────
-  Future<void> _enviarSolicitud() async {
-    final pin         = _pinController.text;
-    final confirmar   = _confirmarPinController.text;
+  Future<void> _enviarCodigo() async {
+    final cedula =
+        _perfil?['cedula'] as String? ?? _cedulaController.text.trim();
 
-    if (pin.length != 4) {
-      setState(() => _errorPin = 'El PIN debe tener exactamente 4 dígitos');
-      return;
-    }
-    if (pin != confirmar) {
-      setState(() => _errorPin = 'Los PINs no coinciden');
-      return;
-    }
-
-    setState(() { _enviando = true; _errorPin = null; });
+    setState(() {
+      _cargando = true;
+      _error = null;
+      _mensaje = null;
+      _codigoPrueba = null;
+    });
 
     try {
-      final res = await _post('/registro/solicitar', {
-        'cedula':      _cedulaController.text.trim(),
-        'pin':         pin,
-        'confirmarPin': confirmar,
+      final res = await _post('/registro/enviar-codigo', {'cedula': cedula});
+      if (!mounted) return;
+
+      if (res['ok'] == true) {
+        final data = res['data'] as Map<String, dynamic>;
+        setState(() {
+          _telefonoMascara =
+              data['telefonoMascara'] as String? ?? _telefonoMascara;
+          _codigoPrueba = data['codigoPrueba'] as String?;
+          _paso = 3;
+          _mensaje = 'Codigo enviado al telefono $_telefonoMascara.';
+        });
+      } else {
+        setState(() => _error =
+            res['message'] as String? ?? 'No pudimos enviar el codigo.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'No pudimos enviar el codigo. Intente otra vez.');
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
+
+  Future<void> _crearCuenta() async {
+    final codigo = _codigoController.text.trim();
+    final pin = _pinController.text.trim();
+    final confirmarPin = _confirmarPinController.text.trim();
+
+    if (codigo.length != 6) {
+      setState(() => _error = 'El codigo debe tener 6 digitos.');
+      return;
+    }
+    if (pin.length != 4) {
+      setState(() => _error = 'El PIN debe tener 4 digitos.');
+      return;
+    }
+    if (pin != confirmarPin) {
+      setState(() => _error = 'Los PIN no coinciden.');
+      return;
+    }
+
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+
+    try {
+      final res = await _post('/registro/confirmar', {
+        'cedula': _perfil?['cedula'] ?? _cedulaController.text.trim(),
+        'codigo': codigo,
+        'pin': pin,
+        'confirmarPin': confirmarPin,
       });
+      if (!mounted) return;
 
       if (res['ok'] == true) {
         setState(() {
-          _mensajeExito = res['data']['mensaje'] as String?;
-          _paso = 3;
+          _paso = 4;
+          _mensaje =
+              res['message'] as String? ?? 'Cuenta creada correctamente.';
         });
       } else {
-        setState(() => _errorPin = res['message'] as String? ?? 'Error al enviar');
+        setState(() => _error =
+            res['message'] as String? ?? 'No pudimos crear la cuenta.');
       }
     } catch (_) {
-      setState(() => _errorPin = 'No se pudo conectar. Intente de nuevo.');
+      if (!mounted) return;
+      setState(
+          () => _error = 'No pudimos confirmar el codigo. Intente otra vez.');
     } finally {
-      setState(() => _enviando = false);
+      if (mounted) setState(() => _cargando = false);
     }
+  }
+
+  void _volver() {
+    if (_paso == 1) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _error = null;
+      _mensaje = null;
+      if (_paso == 3) {
+        _codigoController.clear();
+      }
+      _paso -= 1;
+    });
   }
 
   @override
   void dispose() {
     _cedulaController.dispose();
+    _codigoController.dispose();
     _pinController.dispose();
     _confirmarPinController.dispose();
     super.dispose();
@@ -131,378 +201,545 @@ class _RegisterScreenState extends State<RegisterScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primaryNavy,
-        title: const Text('Primer Acceso', style: AppStyles.screenTitle),
-        leading: _paso == 3
+        title: const Text('Crear acceso', style: AppStyles.screenTitle),
+        leading: _paso == 4
             ? const SizedBox.shrink()
-            : BackButton(
-                color: AppColors.white,
-                onPressed: () {
-                  if (_paso == 2) {
-                    setState(() { _paso = 1; _perfil = null; _errorPin = null; });
-                  } else {
-                    Navigator.pop(context);
-                  }
-                },
-              ),
+            : BackButton(color: AppColors.white, onPressed: _volver),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: _paso == 1 ? _buildPaso1()
-                 : _paso == 2 ? _buildPaso2()
-                 :               _buildPaso3(),
+            duration: const Duration(milliseconds: 220),
+            child: Column(
+              key: ValueKey(_paso),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StepIndicator(paso: _paso),
+                const SizedBox(height: 24),
+                if (_paso == 1) _buildCedulaStep(),
+                if (_paso == 2) _buildPerfilStep(),
+                if (_paso == 3) _buildCodigoStep(),
+                if (_paso == 4) _buildSuccessStep(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ── UI Paso 1: Ingresar cédula ───────────────────────────────────
-  Widget _buildPaso1() {
-    return Column(key: const ValueKey(1),
-      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-
-      _StepIndicator(paso: 1),
-      const SizedBox(height: 28),
-
-      // Ícono
-      Center(child: Container(
-        width: 88, height: 88,
-        decoration: BoxDecoration(
-          color: AppColors.navyLight, shape: BoxShape.circle,
-          border: Border.all(color: AppColors.accentGold, width: 2.5)),
-        child: const Icon(Icons.badge_outlined, size: 48, color: AppColors.primaryNavy))),
-      const SizedBox(height: 20),
-
-      const Text('Verificación de Membresía',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primaryNavy)),
-      const SizedBox(height: 8),
-      Text('Ingrese su número de cédula para verificar su membresía en la Hermandad.',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 16, color: AppColors.grey600, height: 1.4)),
-      const SizedBox(height: 32),
-
+  Widget _buildCedulaStep() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _StepHeader(
+        icon: Icons.badge_outlined,
+        title: 'Verificar membresia',
+        subtitle: 'Escriba su cedula. Revisaremos si aparece en la Hermandad.',
+      ),
+      const SizedBox(height: 24),
       TextField(
         controller: _cedulaController,
         keyboardType: TextInputType.number,
-        style: const TextStyle(fontSize: 22, letterSpacing: 1.2),
+        textInputAction: TextInputAction.done,
+        style: const TextStyle(fontSize: 24, letterSpacing: 1.2),
         inputFormatters: [
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(11),
           _CedulaFormatter(),
         ],
         onSubmitted: (_) => _validarCedula(),
-        decoration: AppStyles.inputDecoration('Número de Cédula',
-          icon: Icons.badge, hint: '000-0000000-0'),
+        decoration: AppStyles.inputDecoration(
+          'Cedula',
+          icon: Icons.badge,
+          hint: '000-0000000-0',
+        ),
       ),
-
-      if (_errorCedula != null) ...[
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.redLight, borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.accentRed.withOpacity(0.4))),
-          child: Row(children: [
-            const Icon(Icons.error_outline, color: AppColors.accentRed, size: 22),
-            const SizedBox(width: 10),
-            Expanded(child: Text(_errorCedula!,
-              style: const TextStyle(fontSize: 15, color: AppColors.accentRed, height: 1.4))),
-          ])),
-      ],
-
-      const SizedBox(height: 28),
-
-      SizedBox(height: 62, child: ElevatedButton(
-        onPressed: _validando ? null : _validarCedula,
-        child: _validando
-          ? const CircularProgressIndicator(color: AppColors.white)
-          : const Text('Verificar Membresía', style: AppStyles.buttonText))),
+      _Messages(error: _error, message: _mensaje),
+      const SizedBox(height: 24),
+      _PrimaryButton(
+        label: 'Verificar cedula',
+        loading: _cargando,
+        onPressed: _validarCedula,
+      ),
     ]);
   }
 
-  // ── UI Paso 2: Confirmar perfil + elegir PIN ─────────────────────
-  Widget _buildPaso2() {
-    return Column(key: const ValueKey(2),
-      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _buildPerfilStep() {
+    final telefonoDisponible = _perfil?['telefonoDisponible'] == true;
 
-      _StepIndicator(paso: 2),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _StepHeader(
+        icon: Icons.verified_user_outlined,
+        title: 'Miembro encontrado',
+        subtitle: 'Confirme que estos datos son suyos.',
+      ),
+      const SizedBox(height: 18),
+      _ProfileCard(perfil: _perfil),
+      const SizedBox(height: 18),
+      if (telefonoDisponible)
+        _NoticeBox(
+          icon: Icons.sms_outlined,
+          title: 'Telefono registrado',
+          body: 'Enviaremos un codigo al numero $_telefonoMascara.',
+          color: AppColors.primaryNavy,
+          background: AppColors.navyLight,
+        )
+      else
+        const _NoticeBox(
+          icon: Icons.phone_disabled_outlined,
+          title: 'Necesitamos actualizar su telefono',
+          body:
+              'No encontramos un telefono valido. Llame o visite la Hermandad para proteger su cuenta.',
+          color: AppColors.accentRed,
+          background: AppColors.redLight,
+        ),
+      _Messages(error: _error, message: _mensaje),
       const SizedBox(height: 24),
-
-      // Alerta si fue rechazado antes
-      if (_fueRechazado && _motivoRechazo != null) ...[
-        Container(
-          padding: const EdgeInsets.all(14),
-          margin: const EdgeInsets.only(bottom: 16),
-          decoration: BoxDecoration(
-            color: AppColors.warningLight, borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.warning.withOpacity(0.5))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [
-              Icon(Icons.warning_amber, color: AppColors.warning, size: 20),
-              SizedBox(width: 8),
-              Text('Solicitud anterior rechazada',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.warning)),
-            ]),
-            const SizedBox(height: 6),
-            Text('Motivo: ${_motivoRechazo!}',
-              style: const TextStyle(fontSize: 14, color: AppColors.textDark, height: 1.4)),
-            const SizedBox(height: 4),
-            const Text('Puede enviar una nueva solicitud.',
-              style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-          ])),
+      _PrimaryButton(
+        label: 'Enviar codigo',
+        loading: _cargando,
+        onPressed: telefonoDisponible ? _enviarCodigo : null,
+      ),
+      if (!telefonoDisponible) ...[
+        const SizedBox(height: 14),
+        const Text(
+          '(809) 682-8266\nLunes a viernes, 8:00 a.m. a 4:00 p.m.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 17,
+            color: AppColors.primaryNavy,
+            fontWeight: FontWeight.w700,
+            height: 1.35,
+          ),
+        ),
       ],
+    ]);
+  }
 
-      // Tarjeta del perfil precargado
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.primaryNavy, borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 4))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.accentGold.withOpacity(0.2), shape: BoxShape.circle),
-              child: const Icon(Icons.verified_user, color: AppColors.accentGold, size: 26)),
-            const SizedBox(width: 12),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Miembro verificado', style: TextStyle(fontSize: 13, color: AppColors.accentGold)),
-              Text('Datos de la Hermandad', style: TextStyle(fontSize: 11, color: Colors.white54)),
-            ])),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(20)),
-              child: const Text('✓ Activo', style: TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.bold))),
-          ]),
-          const SizedBox(height: 16),
-          const Divider(color: Colors.white24, height: 1),
-          const SizedBox(height: 16),
-          if (_perfil?['rango'] != null)
-            Text(_perfil!['rango'], style: const TextStyle(fontSize: 14, color: AppColors.accentGold, fontWeight: FontWeight.bold)),
-          Text('${_perfil?['nombre'] ?? ''} ${_perfil?['apellido'] ?? ''}',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.white)),
-          const SizedBox(height: 12),
-          _PerfilRow(label: 'Cédula',      value: _perfil?['cedula']      ?? ''),
-          if (_perfil?['noAfiliado'] != null)
-            _PerfilRow(label: 'No. Afiliado', value: _perfil!['noAfiliado']),
-          if (_perfil?['institucion'] != null)
-            _PerfilRow(label: 'Institución',  value: _perfil!['institucion']),
-        ])),
-
-      const SizedBox(height: 24),
-
-      const Text('Elija su PIN de acceso',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryNavy)),
-      const SizedBox(height: 6),
-      Text('Este PIN de 4 dígitos es su contraseña para entrar a la app.',
-        style: TextStyle(fontSize: 14, color: AppColors.grey600)),
-      const SizedBox(height: 16),
-
-      // PIN
+  Widget _buildCodigoStep() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _StepHeader(
+        icon: Icons.password_outlined,
+        title: 'Codigo de seguridad',
+        subtitle:
+            'Escriba el codigo enviado a $_telefonoMascara y elija su PIN.',
+      ),
+      const SizedBox(height: 18),
+      TextField(
+        controller: _codigoController,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
+        maxLength: 6,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: const TextStyle(fontSize: 26, letterSpacing: 8),
+        decoration: AppStyles.inputDecoration('Codigo SMS', icon: Icons.sms)
+            .copyWith(counterText: ''),
+      ),
+      const SizedBox(height: 14),
       TextField(
         controller: _pinController,
         keyboardType: TextInputType.number,
         obscureText: !_pinVisible,
         maxLength: 4,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontSize: 24, letterSpacing: 10),
-        decoration: AppStyles.inputDecoration('PIN (4 dígitos)', icon: Icons.lock).copyWith(
+        style: const TextStyle(fontSize: 24, letterSpacing: 8),
+        decoration:
+            AppStyles.inputDecoration('Nuevo PIN', icon: Icons.lock).copyWith(
           counterText: '',
           suffixIcon: IconButton(
-            icon: Icon(_pinVisible ? Icons.visibility_off : Icons.visibility,
-              size: 26, color: AppColors.grey600),
-            onPressed: () => setState(() => _pinVisible = !_pinVisible))),
+            icon: Icon(
+              _pinVisible ? Icons.visibility_off : Icons.visibility,
+              size: 28,
+              color: AppColors.grey600,
+            ),
+            onPressed: () => setState(() => _pinVisible = !_pinVisible),
+          ),
+        ),
       ),
       const SizedBox(height: 14),
-
-      // Confirmar PIN
       TextField(
         controller: _confirmarPinController,
         keyboardType: TextInputType.number,
         obscureText: true,
         maxLength: 4,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontSize: 24, letterSpacing: 10),
-        onSubmitted: (_) => _enviarSolicitud(),
-        decoration: AppStyles.inputDecoration('Confirmar PIN', icon: Icons.lock_outline)
-          .copyWith(counterText: ''),
+        style: const TextStyle(fontSize: 24, letterSpacing: 8),
+        onSubmitted: (_) => _crearCuenta(),
+        decoration: AppStyles.inputDecoration(
+          'Repetir PIN',
+          icon: Icons.lock_outline,
+        ).copyWith(counterText: ''),
       ),
-
-      if (_errorPin != null) ...[
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.redLight, borderRadius: BorderRadius.circular(10)),
-          child: Row(children: [
-            const Icon(Icons.error_outline, color: AppColors.accentRed, size: 22),
-            const SizedBox(width: 10),
-            Expanded(child: Text(_errorPin!,
-              style: const TextStyle(fontSize: 15, color: AppColors.accentRed))),
-          ])),
-      ],
-
-      const SizedBox(height: 28),
-
-      SizedBox(height: 62, child: ElevatedButton(
-        onPressed: _enviando ? null : _enviarSolicitud,
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-        child: _enviando
-          ? const CircularProgressIndicator(color: AppColors.white)
-          : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.send_rounded, size: 22),
-              SizedBox(width: 10),
-              Text('Enviar Solicitud de Registro', style: AppStyles.buttonText),
-            ]))),
+      if (_codigoPrueba != null)
+        _NoticeBox(
+          icon: Icons.science_outlined,
+          title: 'Modo de prueba',
+          body: 'Codigo: $_codigoPrueba',
+          color: AppColors.warning,
+          background: AppColors.warningLight,
+        ),
+      _Messages(error: _error, message: _mensaje),
+      const SizedBox(height: 24),
+      _PrimaryButton(
+        label: 'Crear mi cuenta',
+        loading: _cargando,
+        onPressed: _crearCuenta,
+      ),
+      const SizedBox(height: 12),
+      TextButton(
+        onPressed: _cargando ? null : _enviarCodigo,
+        child: const Text(
+          'Enviar otro codigo',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      ),
     ]);
   }
 
-  // ── UI Paso 3: Confirmación ──────────────────────────────────────
-  Widget _buildPaso3() {
-    return Column(key: const ValueKey(3),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-      const SizedBox(height: 40),
-
-      // Ícono de éxito
-      Center(child: Container(
-        width: 100, height: 100,
-        decoration: const BoxDecoration(color: AppColors.successLight, shape: BoxShape.circle),
-        child: const Icon(Icons.check_circle_outline, size: 60, color: AppColors.success))),
+  Widget _buildSuccessStep() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 24),
-
-      const Text('¡Solicitud Enviada!',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primaryNavy)),
-      const SizedBox(height: 16),
-
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.navyLight, borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.primaryNavy.withOpacity(0.2))),
-        child: Column(children: [
-          const Icon(Icons.hourglass_top, size: 36, color: AppColors.primaryNavy),
-          const SizedBox(height: 12),
-          const Text('En revisión',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryNavy)),
-          const SizedBox(height: 8),
-          Text(
-            'Un representante de la Hermandad revisará su solicitud. '
-            'Una vez aprobada, podrá iniciar sesión con su cédula y el PIN que eligió.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, color: AppColors.grey600, height: 1.5)),
-        ])),
-
-      const SizedBox(height: 20),
-
-      // Info de contacto
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.white, borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey100)),
-        child: Column(children: [
-          const Text('¿Tiene preguntas?',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-          const SizedBox(height: 8),
-          Text('📞 (809) 682-8266',
-            style: TextStyle(fontSize: 16, color: AppColors.primaryNavy, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text('Lunes a viernes · 8:00 a.m. – 4:00 p.m.',
-            style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-        ])),
-
-      const SizedBox(height: 32),
-
-      SizedBox(height: 58, child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryNavy,
-          side: const BorderSide(color: AppColors.primaryNavy, width: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      const _StepHeader(
+        icon: Icons.check_circle_outline,
+        title: 'Cuenta lista',
+        subtitle: 'Ya puede entrar con su cedula y el PIN que acaba de crear.',
+      ),
+      _Messages(error: _error, message: _mensaje),
+      const SizedBox(height: 28),
+      _PrimaryButton(
+        label: 'Volver al inicio',
+        loading: false,
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Volver al inicio',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
+      ),
     ]);
   }
 }
 
-// ── Indicador de pasos ─────────────────────────────────────────────
+class _PrimaryButton extends StatelessWidget {
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+
+  const _PrimaryButton({
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 62,
+      child: ElevatedButton(
+        onPressed: loading ? null : onPressed,
+        child: loading
+            ? const CircularProgressIndicator(color: AppColors.white)
+            : Text(label, style: AppStyles.buttonText),
+      ),
+    );
+  }
+}
+
+class _StepHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _StepHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          color: AppColors.navyLight,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.accentGold, width: 2.5),
+        ),
+        child: Icon(icon, size: 48, color: AppColors.primaryNavy),
+      ),
+      const SizedBox(height: 18),
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: AppColors.primaryNavy,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        subtitle,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 17,
+          color: AppColors.grey600,
+          height: 1.4,
+        ),
+      ),
+    ]);
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  final Map<String, dynamic>? perfil;
+
+  const _ProfileCard({required this.perfil});
+
+  @override
+  Widget build(BuildContext context) {
+    final nombre =
+        '${perfil?['nombre'] ?? ''} ${perfil?['apellido'] ?? ''}'.trim();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.primaryNavy,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Icons.verified, color: AppColors.accentGold, size: 30),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Registro de la Hermandad',
+              style: TextStyle(
+                color: AppColors.accentGold,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Text(
+          nombre.isEmpty ? 'Miembro verificado' : nombre,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: AppColors.white,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _ProfileLine(label: 'Cedula', value: perfil?['cedula'] as String?),
+        _ProfileLine(
+            label: 'No. afiliado', value: perfil?['noAfiliado'] as String?),
+        _ProfileLine(
+            label: 'Institucion', value: perfil?['institucion']?.toString()),
+      ]),
+    );
+  }
+}
+
+class _ProfileLine extends StatelessWidget {
+  final String label;
+  final String? value;
+
+  const _ProfileLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    if (value == null || value!.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          '$label: ',
+          style: const TextStyle(fontSize: 14, color: Colors.white70),
+        ),
+        Expanded(
+          child: Text(
+            value!,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _NoticeBox extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String body;
+  final Color color;
+  final Color background;
+
+  const _NoticeBox({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.color,
+    required this.background,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: color, size: 28),
+        const SizedBox(width: 12),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                color: color,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              body,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textDark,
+                height: 1.35,
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Messages extends StatelessWidget {
+  final String? error;
+  final String? message;
+
+  const _Messages({this.error, this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = error ?? message;
+    if (text == null) return const SizedBox.shrink();
+
+    final isError = error != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: _NoticeBox(
+        icon: isError ? Icons.error_outline : Icons.check_circle_outline,
+        title: isError ? 'Revise esto' : 'Listo',
+        body: text,
+        color: isError ? AppColors.accentRed : AppColors.success,
+        background: isError ? AppColors.redLight : AppColors.successLight,
+      ),
+    );
+  }
+}
+
 class _StepIndicator extends StatelessWidget {
   final int paso;
+
   const _StepIndicator({required this.paso});
 
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      _Dot(n: 1, active: paso >= 1, label: 'Verificar'),
+      _Dot(n: 1, active: paso >= 1),
       _Line(active: paso >= 2),
-      _Dot(n: 2, active: paso >= 2, label: 'Confirmar'),
+      _Dot(n: 2, active: paso >= 2),
       _Line(active: paso >= 3),
-      _Dot(n: 3, active: paso >= 3, label: 'Listo'),
+      _Dot(n: 3, active: paso >= 3),
+      _Line(active: paso >= 4),
+      _Dot(n: 4, active: paso >= 4),
     ]);
   }
 }
 
 class _Dot extends StatelessWidget {
-  final int n; final bool active; final String label;
-  const _Dot({required this.n, required this.active, required this.label});
+  final int n;
+  final bool active;
+
+  const _Dot({required this.n, required this.active});
+
   @override
-  Widget build(BuildContext context) => Column(children: [
-    Container(width: 32, height: 32,
+  Widget build(BuildContext context) {
+    return Container(
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
         color: active ? AppColors.primaryNavy : AppColors.grey100,
         shape: BoxShape.circle,
-        border: Border.all(color: active ? AppColors.accentGold : AppColors.grey200, width: 2)),
-      child: Center(child: Text('$n',
-        style: TextStyle(color: active ? AppColors.white : AppColors.grey400,
-          fontWeight: FontWeight.bold, fontSize: 14)))),
-    const SizedBox(height: 4),
-    Text(label, style: TextStyle(fontSize: 11,
-      color: active ? AppColors.primaryNavy : AppColors.grey400,
-      fontWeight: active ? FontWeight.w600 : FontWeight.normal)),
-  ]);
+        border: Border.all(
+          color: active ? AppColors.accentGold : AppColors.grey200,
+          width: 2,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          '$n',
+          style: TextStyle(
+            color: active ? AppColors.white : AppColors.grey400,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Line extends StatelessWidget {
   final bool active;
+
   const _Line({required this.active});
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: 48, height: 2, margin: const EdgeInsets.only(bottom: 20),
-    color: active ? AppColors.primaryNavy : AppColors.grey200);
+  Widget build(BuildContext context) {
+    return Container(
+      width: 34,
+      height: 2,
+      color: active ? AppColors.primaryNavy : AppColors.grey200,
+    );
+  }
 }
 
-class _PerfilRow extends StatelessWidget {
-  final String label, value;
-  const _PerfilRow({required this.label, required this.value});
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(children: [
-      Text('$label: ', style: const TextStyle(fontSize: 13, color: Colors.white54)),
-      Expanded(child: Text(value, style: const TextStyle(fontSize: 13, color: AppColors.white, fontWeight: FontWeight.w500))),
-    ]));
-}
-
-// Formateador de cédula
 class _CedulaFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue nv) {
     final text = nv.text;
     if (nv.selection.baseOffset == 0) return nv;
+
     final buf = StringBuffer();
     for (int i = 0; i < text.length; i++) {
       buf.write(text[i]);
       final n = i + 1;
       if ((n == 3 || n == 10) && n != text.length) buf.write('-');
     }
-    final s = buf.toString();
-    return nv.copyWith(text: s, selection: TextSelection.collapsed(offset: s.length));
+
+    final formatted = buf.toString();
+    return nv.copyWith(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
   }
 }

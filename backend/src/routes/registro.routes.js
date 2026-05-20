@@ -3,7 +3,6 @@ const { body, validationResult } = require('express-validator');
 const registroService = require('../services/registro.service');
 const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middleware/admin.middleware');
 const { PERMISOS } = require('../utils/permisos');
-const { protect }      = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const { isValid } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
@@ -44,6 +43,74 @@ router.post('/validar',
  * Paso 2: El miembro confirma y envía la solicitud con su PIN.
  * Queda pendiente de aprobación.
  */
+/**
+ * POST /api/registro/enviar-codigo
+ * Envia un codigo SMS al telefono registrado en la Hermandad.
+ */
+router.post('/enviar-codigo',
+  [body('cedula').custom(v => {
+    if (!isValid(v)) throw new Error('Formato de cedula invalido');
+    return true;
+  })],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return R.badRequest(res, 'Cedula invalida', errors.array());
+
+      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+      const result = await registroService.solicitarCodigo(req.body.cedula, ip);
+      return R.ok(res, result, result.mensaje);
+    } catch (err) {
+      if (err.statusCode) return R.fail(res, err.message, err.statusCode);
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/registro/confirmar
+ * Verifica el codigo SMS y crea el acceso movil de inmediato.
+ */
+router.post('/confirmar',
+  [
+    body('cedula').custom(v => { if (!isValid(v)) throw new Error('Cedula invalida'); return true; }),
+    body('codigo').isLength({ min: 6, max: 6 }).isNumeric().withMessage('Codigo debe tener 6 digitos'),
+    body('pin').isLength({ min: 4, max: 4 }).isNumeric().withMessage('PIN debe ser 4 digitos numericos'),
+    body('confirmarPin').custom((val, { req }) => {
+      if (val !== req.body.pin) throw new Error('Los PINs no coinciden');
+      return true;
+    }),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos invalidos', errors.array());
+
+      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+      const result = await registroService.confirmarCodigoYCrearCuenta(
+        req.body.cedula,
+        req.body.codigo,
+        req.body.pin,
+        ip
+      );
+
+      emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
+        cedula: result.cedula,
+        accion: 'registro_verificado_por_sms',
+      }, {
+        tipo: 'success',
+        titulo: 'Nuevo acceso movil',
+        mensaje: `Cuenta movil creada para ${result.nombre || result.cedula}`,
+      });
+
+      return R.ok(res, result, result.mensaje);
+    } catch (err) {
+      if (err.statusCode) return R.fail(res, err.message, err.statusCode);
+      next(err);
+    }
+  }
+);
+
 router.post('/solicitar',
   [
     body('cedula').custom(v => { if (!isValid(v)) throw new Error('Cédula inválida'); return true; }),

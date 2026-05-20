@@ -3,6 +3,9 @@ const { sequelize } = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { strip } = require('../utils/cedula');
 
+const isBcryptHash = (value) =>
+  typeof value === 'string' && /^\$2[aby]\$\d{2}\$/.test(value);
+
 /**
  * App_Auth — tabla NUESTRA en la DB de la Hermandad.
  * Guarda el PIN de acceso de cada miembro.
@@ -43,12 +46,14 @@ const AppAuth = sequelize.define('App_Auth', {
 
 // Hash del PIN antes de crear
 AppAuth.beforeCreate(async (record) => {
-  record.pinHash = await bcrypt.hash(record.pinHash, 12);
+  if (!isBcryptHash(record.pinHash)) {
+    record.pinHash = await bcrypt.hash(record.pinHash, 12);
+  }
 });
 
 // Hash del PIN si cambió en update
 AppAuth.beforeUpdate(async (record) => {
-  if (record.changed('pinHash')) {
+  if (record.changed('pinHash') && !isBcryptHash(record.pinHash)) {
     record.pinHash = await bcrypt.hash(record.pinHash, 12);
   }
 });

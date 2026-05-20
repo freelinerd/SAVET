@@ -1,8 +1,35 @@
 const bcrypt             = require('bcryptjs');
+const { Op }             = require('sequelize');
+const { sequelize }      = require('../config/database');
 const RegistroSolicitud  = require('../models/RegistroSolicitud');
 const AppAuth            = require('../models/AppAuth');
+const AppVerificationCode = require('../models/AppVerificationCode');
 const { findMemberByCedula } = require('./member.service');
 const { strip, format }  = require('../utils/cedula');
+const { normalizePhone, maskPhone, sendVerificationSms } = require('./sms.service');
+
+const CODE_TTL_MINUTES = 10;
+const RESEND_COOLDOWN_SECONDS = 60;
+const MAX_CODE_ATTEMPTS = 5;
+
+const buildRegistroPerfil = (cedulaStripped, miembro, rechazada = null) => {
+  const telefonoNormalizado = normalizePhone(miembro.telefono);
+  return {
+    cedula:      format(cedulaStripped),
+    nombre:      miembro.nombre,
+    apellido:    miembro.apellido,
+    rango:       miembro.rango       || null,
+    institucion: miembro.institucion || null,
+    noAfiliado:  miembro.noAfiliado  || null,
+    telefonoDisponible: telefonoNormalizado !== null,
+    telefonoMascara: telefonoNormalizado ? maskPhone(telefonoNormalizado) : null,
+    fueRechazado: rechazada !== null,
+    motivoRechazo: rechazada?.motivoRechazo || null,
+  };
+};
+
+const generateVerificationCode = () =>
+  String(Math.floor(100000 + Math.random() * 900000));
 
 /**
  * Paso 1 — Validar cédula.
@@ -50,15 +77,164 @@ const validarCedula = async (cedula) => {
     where: { cedula: cedulaStripped, estado: 'rechazado' },
   });
 
+  return buildRegistroPerfil(cedulaStripped, miembro, rechazada);
+};
+
+/**
+ * Envia un codigo SMS al telefono registrado en la Hermandad.
+ * No crea acceso todavia: solo verifica posesion del telefono.
+ */
+const solicitarCodigo = async (cedula, ipSolicitud) => {
+  const cedulaStripped = strip(cedula);
+  const miembro = await findMemberByCedula(cedulaStripped);
+  if (!miembro) throw { statusCode: 404, message: 'Cedula no encontrada en la Hermandad.' };
+
+  const yaExiste = await AppAuth.findOne({ where: { cedula: cedulaStripped } });
+  if (yaExiste) {
+    throw {
+      statusCode: 409,
+      message: 'Esta cedula ya tiene acceso a la aplicacion. Si olvido su PIN, contacte la oficina.',
+    };
+  }
+
+  const telefono = normalizePhone(miembro.telefono);
+  if (!telefono) {
+    throw {
+      statusCode: 409,
+      message: 'No encontramos un telefono valido en su registro. Llame o visite la Hermandad para actualizarlo.',
+    };
+  }
+
+  const recentCode = await AppVerificationCode.findOne({
+    where: {
+      cedula: cedulaStripped,
+      usadoEn: null,
+      created_at: { [Op.gt]: new Date(Date.now() - RESEND_COOLDOWN_SECONDS * 1000) },
+    },
+    order: [['created_at', 'DESC']],
+  });
+
+  if (recentCode) {
+    throw {
+      statusCode: 429,
+      message: 'Ya enviamos un codigo hace poco. Espere un minuto antes de pedir otro.',
+    };
+  }
+
+  await AppVerificationCode.update(
+    { usadoEn: new Date() },
+    { where: { cedula: cedulaStripped, usadoEn: null } }
+  );
+
+  const code = generateVerificationCode();
+  const expiresAt = new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000);
+  const verification = await AppVerificationCode.create({
+    cedula: cedulaStripped,
+    telefono,
+    codigoHash: code,
+    expiraEn: expiresAt,
+    ipSolicitud: ipSolicitud || null,
+  });
+
+  try {
+    await sendVerificationSms({
+      to: telefono,
+      code,
+      nombre: `${miembro.nombre || ''} ${miembro.apellido || ''}`.trim(),
+    });
+  } catch (err) {
+    await verification.update({ usadoEn: new Date() });
+    throw {
+      statusCode: 502,
+      message: 'No pudimos enviar el codigo por SMS. Intente de nuevo o contacte la oficina.',
+    };
+  }
+
+  const response = {
+    cedula: format(cedulaStripped),
+    telefonoMascara: maskPhone(telefono),
+    expiraEn: expiresAt,
+    minutosValidez: CODE_TTL_MINUTES,
+    mensaje: `Enviamos un codigo al telefono terminado en ${telefono.slice(-4)}.`,
+  };
+
+  if (process.env.DEV_MODE === 'true' || process.env.NODE_ENV !== 'production') {
+    response.codigoPrueba = code;
+  }
+
+  return response;
+};
+
+/**
+ * Confirma el codigo SMS y crea el acceso movil inmediatamente.
+ */
+const confirmarCodigoYCrearCuenta = async (cedula, codigo, pin, ipSolicitud) => {
+  const cedulaStripped = strip(cedula);
+
+  const verification = await AppVerificationCode.findOne({
+    where: {
+      cedula: cedulaStripped,
+      usadoEn: null,
+      expiraEn: { [Op.gt]: new Date() },
+    },
+    order: [['created_at', 'DESC']],
+  });
+
+  if (!verification) {
+    throw {
+      statusCode: 400,
+      message: 'El codigo vencio o no existe. Solicite uno nuevo.',
+    };
+  }
+
+  if (verification.intentos >= MAX_CODE_ATTEMPTS) {
+    await verification.update({ usadoEn: new Date() });
+    throw {
+      statusCode: 429,
+      message: 'Se agotaron los intentos. Solicite un codigo nuevo.',
+    };
+  }
+
+  const codigoValido = await verification.checkCode(codigo);
+  if (!codigoValido) {
+    verification.intentos += 1;
+    await verification.save();
+    throw {
+      statusCode: 400,
+      message: 'El codigo no coincide. Revise el SMS e intente de nuevo.',
+    };
+  }
+
+  const miembro = await findMemberByCedula(cedulaStripped);
+  if (!miembro) throw { statusCode: 404, message: 'Cedula no encontrada en la Hermandad.' };
+
+  const yaExiste = await AppAuth.findOne({ where: { cedula: cedulaStripped } });
+  if (yaExiste) {
+    await verification.update({ usadoEn: new Date() });
+    throw {
+      statusCode: 409,
+      message: 'Esta cedula ya tiene acceso a la aplicacion.',
+    };
+  }
+
+  await sequelize.transaction(async (transaction) => {
+    await AppAuth.create({
+      cedula: cedulaStripped,
+      pinHash: pin,
+      rol: 'member',
+      activo: true,
+    }, { transaction });
+
+    await verification.update({
+      usadoEn: new Date(),
+      ipSolicitud: ipSolicitud || verification.ipSolicitud,
+    }, { transaction });
+  });
+
   return {
-    cedula:      format(cedulaStripped),
-    nombre:      miembro.nombre,
-    apellido:    miembro.apellido,
-    rango:       miembro.rango       || null,
-    institucion: miembro.institucion || null,
-    noAfiliado:  miembro.noAfiliado  || null,
-    fueRechazado: rechazada !== null,
-    motivoRechazo: rechazada?.motivoRechazo || null,
+    cedula: format(cedulaStripped),
+    nombre: miembro.nombre,
+    mensaje: 'Cuenta creada. Ya puede iniciar sesion con su cedula y PIN.',
   };
 };
 
@@ -211,6 +387,8 @@ const estadoSolicitud = async (cedula) => {
 
 module.exports = {
   validarCedula,
+  solicitarCodigo,
+  confirmarCodigoYCrearCuenta,
   crearSolicitud,
   aprobarSolicitud,
   rechazarSolicitud,

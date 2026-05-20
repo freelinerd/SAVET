@@ -1,0 +1,111 @@
+# Estrategia de despliegue SAVET
+
+## Objetivo
+
+Mantener el panel web administrativo dentro de la red de la Hermandad y exponer
+solo la API necesaria para la aplicacion movil.
+
+## Arquitectura recomendada
+
+- Servidor de la Hermandad: `192.168.10.3`
+- Backend Node.js: `localhost:3000`
+- Panel web interno: `http://192.168.10.3:3000/admin/`
+- API publica para la app movil: `https://api.veteranosrd.com/api`
+- Base de datos: SQL Server `SFA_Pensionado`
+- Acceso publico: Cloudflare Tunnel hacia `http://localhost:3000`
+
+Usaria `api.veteranosrd.com`, no `savet.veteranosrd.com`, porque el subdominio
+debe comunicar claramente que solo publica la API. El panel no debe publicarse.
+
+## Proteccion aplicada en el backend
+
+El servidor ya soporta `PUBLIC_API_HOSTS`. Cuando una peticion entra por uno de
+esos hosts, solo se permiten rutas `/api/` no administrativas.
+
+Configurar en `.env`:
+
+```env
+PORT=3000
+PUBLIC_API_HOSTS=api.veteranosrd.com
+DEV_MODE=false
+NODE_ENV=production
+SMS_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=...
+TWILIO_AUTH_TOKEN=...
+TWILIO_FROM=...
+```
+
+Quedan bloqueados desde el host publico:
+
+- `/admin`
+- `/assets`
+- `/api/admin`
+- `/socket.io`
+
+Los operadores siguen entrando al panel por red interna, por ejemplo:
+
+```text
+http://192.168.10.3:3000/admin/
+```
+
+## Cloudflare Tunnel
+
+En Cloudflare Zero Trust crear un tunnel, por ejemplo:
+
+```text
+savet-api-hermandad
+```
+
+Public hostname:
+
+```text
+api.veteranosrd.com -> http://localhost:3000
+```
+
+En Windows Server, Cloudflare mostrara un comando parecido a:
+
+```powershell
+cloudflared.exe service install <TUNNEL_TOKEN>
+```
+
+El token lo genera Cloudflare al crear el connector. No debe guardarse en GitHub.
+
+## DNS
+
+`veteranosrd.com` ya responde con IPs de Cloudflare, asi que el dominio parece
+estar usando Cloudflare. Al crear el public hostname del tunnel, Cloudflare puede
+crear el CNAME hacia `<TUNNEL_ID>.cfargotunnel.com`.
+
+## App movil
+
+La app usa por defecto:
+
+```text
+https://api.veteranosrd.com/api
+```
+
+Para pruebas locales se puede ejecutar:
+
+```powershell
+flutter run --dart-define=SAVET_API_BASE_URL=http://192.168.10.3:3000/api
+```
+
+## Orden de despliegue
+
+1. Actualizar el codigo en el servidor.
+2. Ejecutar `npm install` en `backend`.
+3. Configurar `.env` con `PUBLIC_API_HOSTS` y SMS.
+4. Ejecutar la sincronizacion de tablas `App_*`.
+5. Levantar backend en `localhost:3000`.
+6. Crear el Cloudflare Tunnel hacia `localhost:3000`.
+7. Probar desde fuera de la red:
+   - `https://api.veteranosrd.com/api/auth/login`
+   - `https://api.veteranosrd.com/admin` debe devolver bloqueo o no disponible.
+8. Probar desde red interna:
+   - `http://192.168.10.3:3000/admin/`
+
+## Fuentes oficiales
+
+- Cloudflare Tunnel setup: https://developers.cloudflare.com/tunnel/setup/
+- Cloudflare Tunnel routing: https://developers.cloudflare.com/tunnel/routing/
+- Cloudflare ingress rules: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/
