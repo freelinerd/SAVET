@@ -111,8 +111,8 @@ AdminUser.prototype.checkPassword = async function (pwd) {
 
 const legacyRoleFromDepartamento = (departamento) => {
   const map = {
-    'MÃ©dico y Salud': 'coordinador_medico',
-    'Legal y AsesorÃ­a': 'coordinador_legal',
+    'Médico y Salud': 'coordinador_medico',
+    'Legal y Asesoría': 'coordinador_legal',
     Administrativo: 'coordinador_administrativo',
     'Beneficios y Pagos': 'coordinador_beneficios',
   };

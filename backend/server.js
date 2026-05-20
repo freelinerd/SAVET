@@ -24,22 +24,22 @@ const errorMiddleware = require('./src/middleware/error.middleware');
 
 const app = express();
 
-// â”€â”€ ðŸ”´ WEBSOCKETS: Envolver Express en HTTP e iniciar Socket.io â”€â”€
+//  WEBSOCKETS: Envolver Express en HTTP e iniciar Socket.io ──
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: '*', // Ajusta segÃºn tus necesidades de CORS
+    origin: '*', // Ajusta según tus necesidades de CORS
     methods: ["GET", "POST"]
   }
 });
 
-// â”€â”€ ðŸ”´ WEBSOCKETS: Inyectar 'io' en cada peticiÃ³n para usarlo en las rutas â”€â”€
+// ── 🔴 WEBSOCKETS: Inyectar 'io' en cada petición para usarlo en las rutas ──
 app.use((req, res, next) => {
   req.io = io;
   next();
 });
 
-// â”€â”€ ðŸ”´ WEBSOCKETS: Escuchar cuando un Admin abre el panel â”€â”€
+// ── 🔴 WEBSOCKETS: Escuchar cuando un Admin abre el panel ──
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -71,16 +71,16 @@ io.on('connection', (socket) => {
   if (admin?.tienePermiso(PERMISOS.GESTIONAR_CATEGORIAS)) socket.join('categorias');
   if (admin?.tienePermiso(PERMISOS.GESTIONAR_ADMINS)) socket.join('admins');
 
-  console.log('ðŸ’» Un administrador conectÃ³ al panel en tiempo real:', socket.id);
+  console.log('[realtime] Administrador conectado al panel:', socket.id);
   socket.on('disconnect', () => {
-    console.log('âŒ Administrador desconectado:', socket.id);
+    console.log('[realtime] Administrador desconectado:', socket.id);
   });
 });
 
-// â”€â”€ Seguridad â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Seguridad ─────────────────────────────────────────────────────
 app.use(helmet({ contentSecurityPolicy: false }));
 
-// â”€â”€ CORS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── CORS ──────────────────────────────────────────────────────────
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin) return cb(null, true);
@@ -97,14 +97,14 @@ app.use(morgan('dev'));
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
 app.use('/assets', express.static(path.join(__dirname, '../assets')));
 
-// â”€â”€ Rate Limiting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Rate Limiting ─────────────────────────────────────────────────
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100
 });
 app.use('/api/', limiter);
 
-// â”€â”€ Rutas App MÃ³vil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Rutas App Móvil ───────────────────────────────────────────────
 app.use('/api/auth',       authRouter);
 app.use('/api/requests',   requestRouter);
 app.use('/api/categories', categoryRouter);
@@ -114,35 +114,35 @@ app.use('/api/emergencias',  emergenciasRouter);
 app.use('/api/telemedicina', telemedicinaRouter);
 app.use('/api/service-status', serviceStatusRouter);
 
-// â”€â”€ Rutas panel administrativo (HVP) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Rutas panel administrativo (HVP) ─────────────────────────────
 app.use('/api/admin', adminRouter);
 app.use('/api/registro', registroRouter);
 
-// â”€â”€ 404 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── 404 ───────────────────────────────────────────────────────────
 app.use('*', (req, res) =>
   res.status(404).json({ ok: false, message: `Ruta ${req.originalUrl} no encontrada` })
 );
 
-// â”€â”€ Errores globales â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Errores globales ──────────────────────────────────────────────
 app.use(errorMiddleware);
 
-// â”€â”€ Arranque â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Arranque ──────────────────────────────────────────────────────
 const start = async () => {
   try {
     await connectDB();
     await sequelize.sync({ alter: false, force: false });
-    console.log('âœ…  Tablas App_* verificadas');
+    console.log('Tablas App_* verificadas');
 
     const PORT = process.env.PORT || 3000;
 
-    // â”€â”€ ðŸ”´ WEBSOCKETS: Cambiar app.listen por server.listen â”€â”€
+    // ── 🔴 WEBSOCKETS: Cambiar app.listen por server.listen ──
     server.listen(PORT, () => {
-      console.log(`\nðŸ›¡  Hermandad API corriendo en puerto ${PORT}`);
-      console.log(`ðŸ“±  Rutas listas: /api/auth, /api/requests, /api/emergencias, etc.`);
-      console.log(`âš¡  WebSockets activos para tiempo real`);
+      console.log(`\nHermandad API corriendo en puerto ${PORT}`);
+      console.log('Rutas listas: /api/auth, /api/requests, /api/emergencias, etc.');
+      console.log('WebSockets activos para tiempo real');
     });
   } catch (error) {
-    console.error('âŒ Error al iniciar el servidor:', error);
+    console.error('Error al iniciar el servidor:', error);
     process.exit(1);
   }
 };

@@ -12,18 +12,18 @@ const getRequests = async (req, res, next) => {
 const createRequest = async (req, res, next) => {
   try {
     const errors = validationResult(req);
-    if (!errors.isEmpty()) return badRequest(res, 'Datos invÃ¡lidos', errors.array());
+    if (!errors.isEmpty()) return badRequest(res, 'Datos inválidos', errors.array());
 
     // 1. Crear la solicitud en la base de datos (el servicio ya la devuelve enriquecida)
     const solicitud = await requestService.createRequest(req.user.cedula, req.body);
 
-    // â”€â”€ ðŸ”´ WEBSOCKETS: Aviso silencioso de Solicitudes â”€â”€
+    // ── 🔴 WEBSOCKETS: Aviso silencioso de Solicitudes ──
     // Extraemos el nombre real gracias a que el service ya hizo el cruce con los Miembros
     const nombreCompleto = solicitud.miembro
       ? `${solicitud.miembro.nombre} ${solicitud.miembro.apellido}`
       : req.user.cedula;
 
-    // Extraemos el departamento (que el service ya asignÃ³ desde la categorÃ­a)
+    // Extraemos el departamento (que el service ya asignó desde la categoría)
     const departamentoAsignado = solicitud.departamento ||
                                 (solicitud.categoria ? solicitud.categoria.departamento : 'General');
 
@@ -35,7 +35,7 @@ const createRequest = async (req, res, next) => {
         departamento: departamentoAsignado
       });
     }
-    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ───────────────────────────────────────────────────────
 
     return created(res, { solicitud }, 'Solicitud enviada exitosamente');
   } catch (err) {
@@ -47,7 +47,7 @@ const createRequest = async (req, res, next) => {
 const updateStatus = async (req, res, next) => {
   try {
     const errors = validationResult(req);
-    if (!errors.isEmpty()) return badRequest(res, 'Datos invÃ¡lidos', errors.array());
+    if (!errors.isEmpty()) return badRequest(res, 'Datos inválidos', errors.array());
 
     const solicitud = await requestService.updateStatus(req.params.id, req.user.cedula, req.body);
     return ok(res, { solicitud }, 'Estado actualizado');
