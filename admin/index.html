@@ -1106,14 +1106,14 @@
         <div id="page-users" class="page">
           <div class="page-header">
             <div>
-              <div class="page-title"><span class="page-title-icon">&#128101;</span> Usuarios</div>
-              <div class="page-sub">Gestión de miembros y administradores</div>
+              <div class="page-title"><span class="page-title-icon">&#128101;</span> Accesos de Miembros</div>
+              <div class="page-sub">Cuentas de la app móvil vinculadas a la base de datos de la Hermandad</div>
             </div>
-            <button class="btn btn-primary" onclick="openNewUser()">&#10010; Nuevo usuario</button>
+            <button class="btn btn-primary" onclick="openNewUser()">&#10010; Crear acceso app</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
-              <h3><span class="section-icon">&#128101;</span> Todos los usuarios</h3>
+              <h3><span class="section-icon">&#128241;</span> Miembros con acceso a la app</h3>
               <input class="search-box" id="user-search" placeholder="Buscar por nombre o cédula..."
                 oninput="filterUsers()">
               <select class="filter" id="user-filter-rol" onchange="filterUsers()">
@@ -1426,53 +1426,40 @@
     </div>
   </div>
 
-  <!-- MODAL: Nuevo/editar usuario -->
+  <!-- MODAL: Crear acceso de miembro -->
   <div id="modal-user" class="overlay">
-    <div class="modal">
+    <div class="modal" style="max-width:760px">
       <div class="modal-header">
-        <span class="modal-title" id="user-modal-title">Nuevo usuario</span>
+        <span class="modal-title" id="user-modal-title">Crear acceso app</span>
         <button class="close-btn" onclick="closeModal('modal-user')">&times;</button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
-        <div class="field"><label>Nombre</label><input id="u-nombre" type="text" placeholder="Juan"></div>
-        <div class="field"><label>Apellido</label><input id="u-apellido" type="text" placeholder="Pérez"></div>
-        <div class="field"><label>Código HVP</label><input id="u-cedula" type="text" placeholder="000-0000000-0"></div>
-        <div class="field"><label>Contraseña</label>
-          <div class="password-wrapper">
-            <input id="u-pin" type="password" placeholder="PIN temporal">
-            <button type="button" class="toggle-password" onclick="togglePassword()" title="Mostrar/Ocultar contraseña">
-              <svg id="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg></button>
+      <div id="user-create-form">
+        <div style="background:var(--navy-l);border:1px solid rgba(11,44,110,.16);border-radius:12px;padding:14px;margin-bottom:16px">
+          <div style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:4px">&#128270; Consulta obligatoria</div>
+          <div style="font-size:13px;color:var(--g600);line-height:1.45">Escriba la cédula del veterano. El sistema buscará sus datos en la base de la Hermandad antes de crear acceso a la app.</div>
+        </div>
+        <div class="field"><label>Cédula del miembro</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="u-cedula" type="text" placeholder="000-0000000-0" oninput="resetUserLookup()" onkeydown="if(event.key==='Enter')lookupUserCedula()">
+            <button class="btn btn-ghost" type="button" onclick="lookupUserCedula()">Buscar</button>
           </div>
         </div>
-        <div class="field"><label>No. Afiliado</label><input id="u-afiliado" type="text" placeholder="HER-2024-00001">
-        </div>
-        <div class="field"><label>Teléfono</label><input id="u-tel" type="text" placeholder="(809) 555-0000"></div>
-        <div class="field" style="grid-column:span 2"><label>Correo</label><input id="u-email" type="email"
-            placeholder="nombre@email.com"></div>
-        <div class="field"><label>Rango</label><input id="u-rango" type="text" placeholder="Mayor General (R)"></div>
-        <div class="field"><label>Institución origen</label><input id="u-inst" type="text"
-            placeholder="Ejército de Rep. Dom."></div>
-        <div class="field"><label>Condición</label>
-          <select id="u-condicion">
-            <option>Pensionado</option>
-            <option>Viuda</option>
-            <option>Dependiente</option>
-          </select>
-        </div>
-        <div class="field"><label>Rol del sistema</label>
+        <div id="u-lookup-status" style="display:none;margin-bottom:14px"></div>
+        <div id="u-member-card" style="display:none;margin-bottom:16px"></div>
+        <div class="field"><label>Tipo de acceso</label>
           <select id="u-rol">
-            <option value="member">Miembro</option>
-            <option value="admin">Admin</option>
+            <option value="member">Miembro de la app móvil</option>
           </select>
+        </div>
+        <div style="background:var(--gold-l);border:1px solid rgba(232,184,0,.35);border-radius:12px;padding:14px;margin-top:8px">
+          <div style="font-size:14px;font-weight:700;color:#7A5E00;margin-bottom:4px">&#128273; PIN temporal automático</div>
+          <div style="font-size:13px;color:var(--g600);line-height:1.45">Al crear el acceso, el sistema generará un PIN temporal de 4 dígitos y mostrará un resumen para entregarlo al veterano.</div>
         </div>
       </div>
+      <div id="user-created-summary" style="display:none"></div>
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeModal('modal-user')">Cancelar</button>
-        <button class="btn btn-primary" onclick="saveUser()">Guardar usuario</button>
+        <button class="btn btn-primary" id="btn-save-user" onclick="saveUser()" disabled>Crear acceso</button>
       </div>
     </div>
   </div>
@@ -1966,7 +1953,7 @@
     const pageTitles = {
       dashboard: 'Dashboard',
       requests: 'Solicitudes',
-      users: 'Usuarios',
+      users: 'Accesos de Miembros',
       categories: 'Categorías',
       registros: 'Solicitudes de Registro',
       admins: 'Administradores HVP',
@@ -2332,7 +2319,8 @@
           <td>${pillHTML(u.rol)}</td>
           <td>${pillHTML(u.activo ? 'activo' : 'inactivo')}</td>
           <td>
-            <button class="btn btn-ghost btn-sm" onclick="openEditUser('${uid}')">Editar</button>
+            <button class="btn btn-ghost btn-sm" onclick="openEditUser('${uid}')">Ver</button>
+            <button class="btn btn-ghost btn-sm" onclick="resetUserPin('${toggleKey}')">&#128273; PIN</button>
             <button class="btn btn-sm" style="color:${u.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleUser('${toggleKey}')">${u.activo ? 'Desactivar' : 'Activar'}</button>
           </td>
         </tr>`;
@@ -2343,72 +2331,237 @@
       }
     }
 
+    async function toggleUser(id) {
+      try {
+        const res = await apiFetchAdmin(`/app-users/${id}/toggle`, 'PATCH');
+        if (!res.ok) {
+          showToast(res.message || 'No se pudo actualizar el acceso');
+          return;
+        }
+        const uid = decodeURIComponent(String(id));
+        const u = userSource().find(x =>
+          String(x.id) === uid || String(x._id) === uid || String(x.cedula) === uid || String(x.cedulaUsuario) === uid
+        );
+        if (u) u.activo = res.data?.activo ?? !u.activo;
+        renderUsers(userSource());
+        showToast('Estado de cuenta actualizado');
+      } catch (e) {
+        console.log("Error en API:", e);
+        showToast('No se pudo actualizar el acceso');
+      }
+    }
+
+    let selectedMemberForAccess = null;
+
+    function setUserLookupStatus(type, message) {
+      const el = document.getElementById('u-lookup-status');
+      if (!el) return;
+      const colors = {
+        info: ['var(--navy-l)', 'var(--navy)'],
+        success: ['var(--grn-l)', 'var(--green)'],
+        warning: ['var(--gold-l)', '#7A5E00'],
+        error: ['var(--red-l)', 'var(--red)'],
+      };
+      const [bg, color] = colors[type] || colors.info;
+      el.style.display = message ? 'block' : 'none';
+      el.innerHTML = message ? `<div style="background:${bg};color:${color};border-radius:10px;padding:12px 14px;font-size:13px;font-weight:600">${message}</div>` : '';
+    }
+
+    function resetUserLookup() {
+      selectedMemberForAccess = null;
+      const card = document.getElementById('u-member-card');
+      const summary = document.getElementById('user-created-summary');
+      const form = document.getElementById('user-create-form');
+      const btn = document.getElementById('btn-save-user');
+      if (card) { card.style.display = 'none'; card.innerHTML = ''; }
+      if (summary) { summary.style.display = 'none'; summary.innerHTML = ''; }
+      if (form) form.style.display = 'block';
+      if (btn) { btn.disabled = true; btn.textContent = 'Crear acceso'; btn.style.display = ''; }
+      setUserLookupStatus('', '');
+    }
+
+    function memberFullName(member) {
+      return `${member?.nombre || ''} ${member?.apellido || ''}`.trim() || 'Miembro';
+    }
+
+    function renderMemberCard(member, accessInfo = {}) {
+      const card = document.getElementById('u-member-card');
+      if (!card) return;
+      const hasAccess = accessInfo.tieneAccesoApp;
+      card.style.display = 'block';
+      card.innerHTML = `
+        <div style="border:1px solid ${hasAccess ? 'rgba(200,16,46,.25)' : 'rgba(15,123,60,.25)'};border-radius:14px;overflow:hidden;background:#fff">
+          <div style="display:flex;align-items:center;gap:12px;padding:16px;background:${hasAccess ? 'var(--red-l)' : 'var(--grn-l)'}">
+            <div class="avatar" style="background:${hasAccess ? 'var(--red)' : 'var(--green)'};color:white">${(member.nombre || 'M')[0]}${(member.apellido || '')[0] || ''}</div>
+            <div style="min-width:0">
+              <div style="font-size:16px;font-weight:800;color:var(--g800)">${memberFullName(member)}</div>
+              <div style="font-size:13px;color:var(--g600)">${member.cedula || ''} · ${member.noAfiliado || 'Sin No. afiliado'}</div>
+            </div>
+            <div style="margin-left:auto">${pillHTML(hasAccess ? 'ya tiene acceso' : 'verificado')}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px">
+            ${memberInfoTile('Teléfono', member.telefono || 'No registrado', '&#128222;')}
+            ${memberInfoTile('Teléfono alterno', member.telefono2 || 'No registrado', '&#128222;')}
+            ${memberInfoTile('Correo', member.email || 'No registrado', '&#9993;')}
+            ${memberInfoTile('Rango', member.rango || 'No registrado', '&#127894;')}
+            ${memberInfoTile('Institución', member.institucionOrigen || 'No registrada', '&#127979;')}
+            ${memberInfoTile('Pensión', member.pensionNumero || 'No registrada', '&#128196;')}
+            ${memberInfoTile('Código pensión', member.codigoPension || 'No registrado', '&#128290;')}
+            ${memberInfoTile('Ingreso', member.fechaIngreso ? fmtDate(member.fechaIngreso) : 'No registrado', '&#128197;')}
+          </div>
+        </div>`;
+    }
+
+    function memberInfoTile(label, value, icon) {
+      return `<div style="background:var(--g50);border:1px solid var(--g100);border-radius:10px;padding:10px">
+        <div style="font-size:11px;color:var(--g600);font-weight:700;text-transform:uppercase">${icon} ${label}</div>
+        <div style="font-size:13px;color:var(--g800);font-weight:600;margin-top:3px;word-break:break-word">${value}</div>
+      </div>`;
+    }
+
+    async function lookupUserCedula() {
+      const cedula = document.getElementById('u-cedula').value.trim();
+      if (!cedula) {
+        setUserLookupStatus('error', 'Escriba la cédula del miembro.');
+        return;
+      }
+      selectedMemberForAccess = null;
+      document.getElementById('btn-save-user').disabled = true;
+      setUserLookupStatus('info', 'Consultando la base de datos de la Hermandad...');
+
+      try {
+        const res = await apiFetchAdmin(`/members/${encodeURIComponent(cedula)}`);
+        if (!res.ok) {
+          setUserLookupStatus('error', res.message || 'No se pudo consultar el miembro.');
+          return;
+        }
+        const member = res.data.member;
+        renderMemberCard(member, res.data);
+        if (res.data.tieneAccesoApp) {
+          setUserLookupStatus('warning', `Este miembro ya tiene acceso a la app (${res.data.rolApp || 'member'}).`);
+          return;
+        }
+        selectedMemberForAccess = member;
+        document.getElementById('btn-save-user').disabled = false;
+        setUserLookupStatus('success', 'Miembro verificado. Puede crear el acceso.');
+      } catch {
+        setUserLookupStatus('error', 'No se pudo conectar con la base de datos. Intente nuevamente.');
+      }
+    }
+
     function openNewUser() {
-      document.getElementById('user-modal-title').textContent = 'Nuevo usuario';
-      ['u-nombre', 'u-apellido', 'u-cedula', 'u-pin', 'u-afiliado', 'u-tel', 'u-email', 'u-rango', 'u-inst'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('user-modal-title').textContent = 'Crear acceso app';
+      document.getElementById('u-cedula').value = '';
+      document.getElementById('u-rol').value = 'member';
+      resetUserLookup();
       document.getElementById('modal-user').classList.add('open');
+      setTimeout(() => document.getElementById('u-cedula')?.focus(), 50);
     }
 
     function openEditUser(id) {
       const uid = String(id);
-      // Buscamos sin importar si el campo se llama id o _id
       const u = userSource().find(x => String(x.id) === uid || String(x._id) === uid);
       if (!u) return;
-
-      document.getElementById('user-modal-title').textContent = 'Editar usuario';
-      document.getElementById('u-nombre').value = u.nombre || u.miembro?.nombre || '';
-      document.getElementById('u-apellido').value = u.apellido || u.miembro?.apellido || '';
+      document.getElementById('user-modal-title').textContent = 'Detalle de acceso app';
       document.getElementById('u-cedula').value = u.cedula || u.cedulaUsuario || '';
-      document.getElementById('u-afiliado').value = u.noAfiliado || u.miembro?.noAfiliado || '';
-      document.getElementById('u-tel').value = u.telefono || u.miembro?.telefono || '';
-      document.getElementById('u-email').value = u.email || u.miembro?.email || '';
-      document.getElementById('u-rango').value = u.rango || u.miembro?.rango || '';
-      document.getElementById('u-inst').value = u.institucionOrigen || u.miembro?.institucionOrigen || '';
       document.getElementById('u-rol').value = u.rol || 'member';
-
+      selectedMemberForAccess = null;
+      setUserLookupStatus('', '');
+      renderMemberCard({
+        nombre: u.nombre || u.miembro?.nombre || 'Usuario',
+        apellido: u.apellido || u.miembro?.apellido || '',
+        cedula: u.cedula || u.cedulaUsuario || '',
+        noAfiliado: u.noAfiliado || u.miembro?.noAfiliado || '',
+        telefono: u.telefono || u.miembro?.telefono || '',
+        telefono2: u.telefono2 || u.miembro?.telefono2 || '',
+        email: u.email || u.miembro?.email || '',
+        rango: u.rango || u.miembro?.rango || '',
+        institucionOrigen: u.institucionOrigen || u.miembro?.institucionOrigen || '',
+        pensionNumero: u.pensionNumero || '',
+        codigoPension: u.codigoPension || '',
+        fechaIngreso: u.fechaIngreso || '',
+      }, { tieneAccesoApp: true });
+      document.getElementById('btn-save-user').disabled = true;
+      document.getElementById('btn-save-user').textContent = 'Acceso existente';
+      document.getElementById('user-create-form').style.display = 'block';
+      document.getElementById('user-created-summary').style.display = 'none';
       document.getElementById('modal-user').classList.add('open');
     }
 
     async function saveUser() {
-      const data = {
-        nombre: document.getElementById('u-nombre').value,
-        apellido: document.getElementById('u-apellido').value,
-        cedula: document.getElementById('u-cedula').value,
-        pin: document.getElementById('u-pin').value || undefined,
-        noAfiliado: document.getElementById('u-afiliado').value,
-        telefono: document.getElementById('u-tel').value,
-        email: document.getElementById('u-email').value,
-        rango: document.getElementById('u-rango').value,
-        institucionOrigen: document.getElementById('u-inst').value,
-        condicion: document.getElementById('u-condicion').value,
-        rol: document.getElementById('u-rol').value,
-      };
+      if (!selectedMemberForAccess) {
+        await lookupUserCedula();
+        if (!selectedMemberForAccess) return;
+      }
+      const btn = document.getElementById('btn-save-user');
+      btn.disabled = true;
+      btn.textContent = 'Creando...';
       try {
-        await apiFetchAdmin(`/members/${encodeURIComponent(data.cedula)}/grant-access`, 'POST', {
-          pin: data.pin,
-          rol: data.rol,
-        });
-      } catch { }
-      closeModal('modal-user');
-      await loadUsers();
-      showToast('Usuario guardado');
+        const rol = document.getElementById('u-rol').value || 'member';
+        const res = await apiFetchAdmin(`/members/${encodeURIComponent(selectedMemberForAccess.cedula)}/grant-access`, 'POST', { rol });
+        if (!res.ok) {
+          setUserLookupStatus('error', res.message || 'No se pudo crear el acceso.');
+          btn.disabled = false;
+          btn.textContent = 'Crear acceso';
+          return;
+        }
+        showUserCreatedSummary(res.data);
+        await loadUsers();
+        showToast('Acceso creado correctamente');
+      } catch {
+        setUserLookupStatus('error', 'No se pudo crear el acceso. Revise la conexión.');
+        btn.disabled = false;
+        btn.textContent = 'Crear acceso';
+      }
     }
 
-    async function toggleUser(id) {
+    function showUserCreatedSummary(data) {
+      const member = data.member || selectedMemberForAccess || {};
+      const summary = document.getElementById('user-created-summary');
+      document.getElementById('user-create-form').style.display = 'none';
+      document.getElementById('btn-save-user').style.display = 'none';
+      summary.style.display = 'block';
+      summary.innerHTML = `
+        <div style="text-align:center;padding:8px 0 18px">
+          <div style="width:68px;height:68px;border-radius:50%;background:var(--grn-l);color:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:34px">&#10003;</div>
+          <div style="font-size:22px;font-weight:800;color:var(--navy)">Acceso creado</div>
+          <div style="font-size:14px;color:var(--g600);margin-top:4px">Entregue este resumen al veterano.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+          ${memberInfoTile('Miembro', memberFullName(member), '&#128100;')}
+          ${memberInfoTile('Cédula', data.cedula || member.cedula || '', '&#128179;')}
+          ${memberInfoTile('No. afiliado', member.noAfiliado || 'No registrado', '&#127380;')}
+          ${memberInfoTile('Rol', data.rol || 'member', '&#128241;')}
+        </div>
+        <div style="background:var(--gold-l);border:2px solid var(--gold);border-radius:14px;padding:18px;text-align:center">
+          <div style="font-size:13px;color:#7A5E00;font-weight:800;text-transform:uppercase">PIN temporal</div>
+          <div style="font-family:monospace;font-size:34px;font-weight:900;color:var(--navy);letter-spacing:8px;margin:8px 0">${data.pinTemporal || '----'}</div>
+          <div style="font-size:13px;color:var(--g600)">El veterano entra con su cédula y este PIN.</div>
+        </div>`;
+    }
+
+    async function resetUserPin(cedulaEncoded) {
+      const cedula = decodeURIComponent(String(cedulaEncoded));
+      const ok = confirm(`¿Generar un nuevo PIN temporal para ${cedula}?`);
+      if (!ok) return;
       try {
-        await apiFetchAdmin(`/app-users/${id}/toggle`, 'PATCH');
-      } catch (e) {
-        console.log("Error en API:", e);
+        const res = await apiFetchAdmin(`/app-users/${cedulaEncoded}/reset-pin`, 'PATCH', {});
+        if (!res.ok) {
+          showToast(res.message || 'No se pudo generar el PIN');
+          return;
+        }
+        selectedMemberForAccess = res.data.member || null;
+        showTempPinModal(res.data);
+        showToast('PIN temporal generado');
+      } catch {
+        showToast('No se pudo generar el PIN temporal');
       }
+    }
 
-      const uid = decodeURIComponent(String(id));
-      const u = userSource().find(x =>
-        String(x.id) === uid || String(x._id) === uid || String(x.cedula) === uid || String(x.cedulaUsuario) === uid
-      );
-      if (u) u.activo = !u.activo;
-
-      renderUsers(userSource());
-      showToast('Estado de cuenta actualizado');
+    function showTempPinModal(data) {
+      openNewUser();
+      document.getElementById('user-modal-title').textContent = 'PIN temporal generado';
+      showUserCreatedSummary(data);
     }
 
     // ----------------------------------------------------------------

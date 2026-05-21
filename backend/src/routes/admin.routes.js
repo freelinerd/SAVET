@@ -1,4 +1,5 @@
 const express  = require('express');
+const crypto   = require('crypto');
 const { body, validationResult } = require('express-validator');
 const adminAuthService = require('../services/admin.auth.service');
 const AdminUser        = require('../models/AdminUser');
@@ -16,6 +17,25 @@ const { logAdminAction } = require('../utils/audit');
 const { generateCodigoHVP, generateTemporaryPassword, normalizeCodigoHVP } = require('../utils/adminIdentity');
 
 const router = express.Router();
+
+const generateTemporaryPin = () => String(crypto.randomInt(1000, 10000));
+
+const publicMemberProfile = (member) => ({
+  id: member.id,
+  cedula: format(member.cedula),
+  noAfiliado: member.noAfiliado || null,
+  nombre: member.nombre || '',
+  apellido: member.apellido || '',
+  telefono: member.telefono || null,
+  telefono2: member.telefono2 || null,
+  email: member.email || null,
+  rango: member.rango || null,
+  institucionOrigen: member.institucion || member.institucionOrigen || null,
+  pensionNumero: member.pensionNumero || null,
+  codigoPension: member.codigoPension || null,
+  fechaIngreso: member.fechaIngreso || null,
+  fechaNacimiento: member.fechaNacimiento || null,
+});
 
 // Aplicar checkPasswordChange a todas las rutas excepto auth
 router.use((req, res, next) => {
@@ -499,21 +519,30 @@ router.patch('/categories/:id/toggle', requirePermiso(PERMISOS.GESTIONAR_CATEGOR
 // ================================================================
 // MIEMBROS
 // ================================================================
-router.get('/members/search', requirePermiso(PERMISOS.VER_MIEMBROS), async (req, res, next) => {
+router.get('/members/search',
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  async (req, res, next) => {
   try {
     const { q } = req.query;
     if (!q || q.length < 3) return R.badRequest(res, 'Escriba al menos 3 caracteres');
     const members = await memberService.searchMembers(q);
-    return R.ok(res, { members, total: members.length });
+    return R.ok(res, { members: members.map(publicMemberProfile), total: members.length });
   } catch (err) { next(err); }
 });
 
-router.get('/members/:cedula', requirePermiso(PERMISOS.VER_MIEMBROS), async (req, res, next) => {
+router.get('/members/:cedula',
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  async (req, res, next) => {
   try {
     const member = await memberService.findMemberByCedula(req.params.cedula);
     if (!member) return R.notFound(res, 'Miembro no encontrado');
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
-    return R.ok(res, { member, tieneAccesoApp: auth !== null, rolApp: auth?.rol || null });
+    return R.ok(res, {
+      member: publicMemberProfile(member),
+      tieneAccesoApp: auth !== null,
+      rolApp: auth?.rol || null,
+      activoApp: auth?.activo ?? null,
+    });
   } catch (err) { next(err); }
 });
 
@@ -522,32 +551,45 @@ router.post('/members/:cedula/grant-access',
   async (req, res, next) => {
     try {
       const { cedula } = req.params;
-      const { pin, rol } = req.body;
-      if (!pin) return R.badRequest(res, 'PIN requerido');
+      const { rol } = req.body || {};
+      const pinTemporal = String(req.body?.pin || generateTemporaryPin());
+      if (!/^\d{4}$/.test(String(pinTemporal))) {
+        return R.badRequest(res, 'PIN debe ser 4 digitos numericos');
+      }
 
-      const existe = await memberService.memberExists(cedula);
-      if (!existe) return R.badRequest(res, 'La cédula no existe en el registro de la Hermandad');
+      const member = await memberService.findMemberByCedula(cedula);
+      if (!member) return R.badRequest(res, 'La cedula no existe en el registro de la Hermandad');
 
       const yaExiste = await AppAuth.findOne({ where: { cedula: strip(cedula) } });
       if (yaExiste) return R.badRequest(res, 'Este miembro ya tiene acceso');
 
-      const auth = await AppAuth.create({ cedula: strip(cedula), pinHash: pin, rol: rol || 'member' });
+      const auth = await AppAuth.create({ cedula: strip(cedula), pinHash: pinTemporal, rol: rol || 'member' });
+      const memberProfile = publicMemberProfile(member);
+
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_creado', {
         cedula: format(auth.cedula),
         rol: auth.rol,
+        nombre: `${memberProfile.nombre} ${memberProfile.apellido}`.trim(),
       }, {
         tipo: 'success',
         titulo: 'Acceso otorgado',
-        mensaje: `Acceso creado para ${format(auth.cedula)}`,
+        mensaje: `Acceso creado para ${memberProfile.nombre || format(auth.cedula)}`,
       });
+
       await logAdminAction(req, {
         accion: 'usuario_app.crear_acceso',
         entidad: 'AppAuth',
         entidadId: auth.id,
         descripcion: `Otorgo acceso app a ${format(auth.cedula)}`,
-        metadata: { cedula: format(auth.cedula), rol: auth.rol },
+        metadata: { cedula: format(auth.cedula), rol: auth.rol, noAfiliado: memberProfile.noAfiliado },
       });
-      return R.created(res, { cedula: format(auth.cedula), rol: auth.rol }, 'Acceso otorgado');
+
+      return R.created(res, {
+        cedula: format(auth.cedula),
+        rol: auth.rol,
+        pinTemporal,
+        member: memberProfile,
+      }, 'Acceso otorgado');
     } catch (err) { next(err); }
   }
 );
@@ -568,10 +610,14 @@ router.get('/app-users',
           nombre: member?.nombre || '---',
           apellido: member?.apellido || '',
           telefono: member?.telefono || null,
+          telefono2: member?.telefono2 || null,
           email: member?.email || null,
           rango: member?.rango || null,
           noAfiliado: member?.noAfiliado || null,
           institucionOrigen: member?.institucion || member?.institucionOrigen || null,
+          pensionNumero: member?.pensionNumero || null,
+          codigoPension: member?.codigoPension || null,
+          fechaIngreso: member?.fechaIngreso || null,
           enHermandad: member !== null,
         };
       }));
@@ -611,14 +657,16 @@ router.patch('/app-users/:cedula/reset-pin',
   requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
   async (req, res, next) => {
     try {
-      const { nuevoPin } = req.body;
-      if (!nuevoPin || !/^\d{4}$/.test(String(nuevoPin))) {
+      const nuevoPin = String(req.body?.nuevoPin || generateTemporaryPin());
+      if (!/^\d{4}$/.test(String(nuevoPin))) {
         return R.badRequest(res, 'PIN debe ser 4 digitos numericos');
       }
       const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
       if (!auth) return R.notFound(res, 'Usuario no encontrado');
       auth.pinHash = nuevoPin;
       await auth.save();
+      const member = await memberService.findMemberByCedula(auth.cedula);
+      const memberProfile = member ? publicMemberProfile(member) : null;
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
         cedula: format(auth.cedula),
         accion: 'pin_actualizado',
@@ -633,7 +681,12 @@ router.patch('/app-users/:cedula/reset-pin',
         entidadId: auth.id,
         descripcion: `Actualizo PIN de ${format(auth.cedula)}`,
       });
-      return R.ok(res, null, 'PIN actualizado exitosamente');
+      return R.ok(res, {
+        cedula: format(auth.cedula),
+        rol: auth.rol,
+        pinTemporal: nuevoPin,
+        member: memberProfile,
+      }, 'PIN actualizado exitosamente');
     } catch (err) { next(err); }
   }
 );
