@@ -7,6 +7,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const { sequelize, connectDB } = require('../config/database');
 const { DataTypes } = require('sequelize');
+const { ensureAppSchema } = require('./ensureAppSchema');
 
 // Registrar todos los modelos
 require('../models/AppAuth');
@@ -27,6 +28,8 @@ async function syncTables() {
 
   await sequelize.sync({ alter: false, force: false });
   await ensureAdminUserColumns();
+  const addedAppColumns = await ensureAppSchema(sequelize);
+  addedAppColumns.forEach(name => console.log(`    + columna agregada: ${name}`));
 
   const IS_DEV = process.env.DEV_MODE === 'true';
   const tableQuery = IS_DEV

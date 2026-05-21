@@ -29,6 +29,7 @@ const PERMISOS = {
   // Miembros
   VER_MIEMBROS:          'ver_miembros',
   GESTIONAR_ACCESOS:     'gestionar_accesos',
+  EDITAR_MIEMBROS:       'editar_miembros',
 
   // Sistema (solo superadmin)
   GESTIONAR_ADMINS:      'gestionar_admins',

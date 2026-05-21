@@ -11,7 +11,7 @@ const reqService       = require('../services/request.service');
 const { protectAdmin, requireAdminRole, requirePermiso, requireAnyPermiso, checkPasswordChange } = require('../middleware/admin.middleware');
 const { PERMISOS, ROLES, calcularPermisos } = require('../utils/permisos');
 const R = require('../utils/response');
-const { format, strip } = require('../utils/cedula');
+const { format, strip, isValid } = require('../utils/cedula');
 const { emitAreaUpdate, emitToAdmin } = require('../utils/realtime');
 const { logAdminAction } = require('../utils/audit');
 const { generateCodigoHVP, generateTemporaryPassword, normalizeCodigoHVP } = require('../utils/adminIdentity');
@@ -19,6 +19,29 @@ const { generateCodigoHVP, generateTemporaryPassword, normalizeCodigoHVP } = req
 const router = express.Router();
 
 const generateTemporaryPin = () => String(crypto.randomInt(1000, 10000));
+
+const allowedAppRoles = new Set(['member', 'admin', 'superadmin']);
+
+const appAuthProfileFields = [
+  'nombre',
+  'apellido',
+  'telefono',
+  'telefono2',
+  'email',
+  'noAfiliado',
+  'rango',
+  'institucionOrigen',
+  'pensionNumero',
+  'codigoPension',
+  'fechaNacimiento',
+  'fechaIngreso',
+];
+
+const cleanText = (value) => {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text || null;
+};
 
 const publicMemberProfile = (member) => ({
   id: member.id,
@@ -36,6 +59,43 @@ const publicMemberProfile = (member) => ({
   fechaIngreso: member.fechaIngreso || null,
   fechaNacimiento: member.fechaNacimiento || null,
 });
+
+const authProfile = (auth) => {
+  if (!auth) return {};
+  return appAuthProfileFields.reduce((profile, field) => {
+    profile[field] = auth[field] || null;
+    return profile;
+  }, {});
+};
+
+const profileFromRequest = (payload = {}) =>
+  appAuthProfileFields.reduce((profile, field) => {
+    profile[field] = cleanText(payload[field]);
+    return profile;
+  }, {});
+
+const mergedAccessProfile = (auth, member = null) => {
+  const official = member ? publicMemberProfile(member) : {};
+  const local = authProfile(auth);
+  return {
+    id: official.id || null,
+    cedula: format(auth?.cedula || official.cedula),
+    noAfiliado: official.noAfiliado || local.noAfiliado || null,
+    nombre: local.nombre || official.nombre || '',
+    apellido: local.apellido || official.apellido || '',
+    telefono: local.telefono || official.telefono || null,
+    telefono2: local.telefono2 || official.telefono2 || null,
+    email: local.email || official.email || null,
+    rango: local.rango || official.rango || null,
+    institucionOrigen: local.institucionOrigen || official.institucionOrigen || null,
+    pensionNumero: local.pensionNumero || official.pensionNumero || null,
+    codigoPension: local.codigoPension || official.codigoPension || null,
+    fechaIngreso: local.fechaIngreso || official.fechaIngreso || null,
+    fechaNacimiento: local.fechaNacimiento || official.fechaNacimiento || null,
+    enHermandad: member !== null,
+    origenRegistro: member ? 'hermandad' : (auth?.origenRegistro || 'manual'),
+  };
+};
 
 // Aplicar checkPasswordChange a todas las rutas excepto auth
 router.use((req, res, next) => {
@@ -520,7 +580,7 @@ router.patch('/categories/:id/toggle', requirePermiso(PERMISOS.GESTIONAR_CATEGOR
 // MIEMBROS
 // ================================================================
 router.get('/members/search',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
   try {
     const { q } = req.query;
@@ -531,17 +591,21 @@ router.get('/members/search',
 });
 
 router.get('/members/:cedula',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
   try {
+    if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
     const member = await memberService.findMemberByCedula(req.params.cedula);
-    if (!member) return R.notFound(res, 'Miembro no encontrado');
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
+    const memberProfile = member ? publicMemberProfile(member) : null;
     return R.ok(res, {
-      member: publicMemberProfile(member),
+      member: memberProfile,
+      profile: auth ? mergedAccessProfile(auth, member) : memberProfile,
+      enHermandad: member !== null,
       tieneAccesoApp: auth !== null,
       rolApp: auth?.rol || null,
       activoApp: auth?.activo ?? null,
+      cedula: format(req.params.cedula),
     });
   } catch (err) { next(err); }
 });
@@ -552,19 +616,30 @@ router.post('/members/:cedula/grant-access',
     try {
       const { cedula } = req.params;
       const { rol } = req.body || {};
+      const profilePayload = profileFromRequest(req.body?.perfil || req.body || {});
       const pinTemporal = String(req.body?.pin || generateTemporaryPin());
+      if (!isValid(cedula)) return R.badRequest(res, 'Formato de cedula invalido');
+      if (rol && !allowedAppRoles.has(rol)) return R.badRequest(res, 'Rol de app invalido');
       if (!/^\d{4}$/.test(String(pinTemporal))) {
         return R.badRequest(res, 'PIN debe ser 4 digitos numericos');
       }
 
       const member = await memberService.findMemberByCedula(cedula);
-      if (!member) return R.badRequest(res, 'La cedula no existe en el registro de la Hermandad');
+      if (!member && (!profilePayload.nombre || !profilePayload.apellido)) {
+        return R.badRequest(res, 'Nombre y apellido son requeridos cuando la cedula no aparece en la Hermandad');
+      }
 
       const yaExiste = await AppAuth.findOne({ where: { cedula: strip(cedula) } });
       if (yaExiste) return R.badRequest(res, 'Este miembro ya tiene acceso');
 
-      const auth = await AppAuth.create({ cedula: strip(cedula), pinHash: pinTemporal, rol: rol || 'member' });
-      const memberProfile = publicMemberProfile(member);
+      const auth = await AppAuth.create({
+        cedula: strip(cedula),
+        pinHash: pinTemporal,
+        rol: rol || 'member',
+        ...profilePayload,
+        origenRegistro: member ? 'hermandad' : 'manual',
+      });
+      const memberProfile = mergedAccessProfile(auth, member);
 
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_creado', {
         cedula: format(auth.cedula),
@@ -581,7 +656,12 @@ router.post('/members/:cedula/grant-access',
         entidad: 'AppAuth',
         entidadId: auth.id,
         descripcion: `Otorgo acceso app a ${format(auth.cedula)}`,
-        metadata: { cedula: format(auth.cedula), rol: auth.rol, noAfiliado: memberProfile.noAfiliado },
+        metadata: {
+          cedula: format(auth.cedula),
+          rol: auth.rol,
+          noAfiliado: memberProfile.noAfiliado,
+          enHermandad: member !== null,
+        },
       });
 
       return R.created(res, {
@@ -595,33 +675,64 @@ router.post('/members/:cedula/grant-access',
 );
 
 router.get('/app-users',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
     try {
       const auths = await AppAuth.findAll({ order: [['cedula', 'ASC']] });
       const users = await Promise.all(auths.map(async (a) => {
         const member = await memberService.findMemberByCedula(a.cedula);
+        const profile = mergedAccessProfile(a, member);
         return {
           id: a.id,
           cedula: format(a.cedula),
           rol: a.rol,
           activo: a.activo,
           ultimoAcceso: a.ultimoAcceso,
-          nombre: member?.nombre || '---',
-          apellido: member?.apellido || '',
-          telefono: member?.telefono || null,
-          telefono2: member?.telefono2 || null,
-          email: member?.email || null,
-          rango: member?.rango || null,
-          noAfiliado: member?.noAfiliado || null,
-          institucionOrigen: member?.institucion || member?.institucionOrigen || null,
-          pensionNumero: member?.pensionNumero || null,
-          codigoPension: member?.codigoPension || null,
-          fechaIngreso: member?.fechaIngreso || null,
-          enHermandad: member !== null,
+          ...profile,
         };
       }));
       return R.ok(res, { users, total: users.length });
+    } catch (err) { next(err); }
+  }
+);
+
+router.put('/app-users/:cedula',
+  requirePermiso(PERMISOS.EDITAR_MIEMBROS),
+  async (req, res, next) => {
+    try {
+      const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
+      if (!auth) return R.notFound(res, 'Usuario no encontrado');
+
+      const profilePayload = profileFromRequest(req.body?.perfil || req.body || {});
+      if (!profilePayload.nombre || !profilePayload.apellido) {
+        return R.badRequest(res, 'Nombre y apellido son requeridos');
+      }
+
+      appAuthProfileFields.forEach(field => { auth[field] = profilePayload[field]; });
+      if (req.body?.rol) {
+        if (!allowedAppRoles.has(req.body.rol)) return R.badRequest(res, 'Rol de app invalido');
+        auth.rol = req.body.rol;
+      }
+      await auth.save();
+
+      const member = await memberService.findMemberByCedula(auth.cedula);
+      const profile = mergedAccessProfile(auth, member);
+      emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
+        cedula: format(auth.cedula),
+        accion: 'perfil_actualizado',
+      }, {
+        tipo: 'info',
+        titulo: 'Perfil actualizado',
+        mensaje: `Datos actualizados para ${profile.nombre || format(auth.cedula)}`,
+      });
+      await logAdminAction(req, {
+        accion: 'usuario_app.editar_perfil',
+        entidad: 'AppAuth',
+        entidadId: auth.id,
+        descripcion: `Edito perfil de acceso app ${format(auth.cedula)}`,
+        metadata: { cedula: format(auth.cedula), enHermandad: member !== null },
+      });
+      return R.ok(res, { user: { id: auth.id, rol: auth.rol, activo: auth.activo, ...profile } }, 'Usuario actualizado');
     } catch (err) { next(err); }
   }
 );
@@ -666,7 +777,7 @@ router.patch('/app-users/:cedula/reset-pin',
       auth.pinHash = nuevoPin;
       await auth.save();
       const member = await memberService.findMemberByCedula(auth.cedula);
-      const memberProfile = member ? publicMemberProfile(member) : null;
+      const memberProfile = mergedAccessProfile(auth, member);
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
         cedula: format(auth.cedula),
         accion: 'pin_actualizado',

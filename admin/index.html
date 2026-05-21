@@ -1109,7 +1109,7 @@
               <div class="page-title"><span class="page-title-icon">&#128101;</span> Accesos de Miembros</div>
               <div class="page-sub">Cuentas de la app móvil vinculadas a la base de datos de la Hermandad</div>
             </div>
-            <button class="btn btn-primary" onclick="openNewUser()">&#10010; Crear acceso app</button>
+            <button class="btn btn-primary" id="btn-new-user" onclick="openNewUser()">&#10010; Crear acceso app</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
@@ -1446,6 +1446,18 @@
         </div>
         <div id="u-lookup-status" style="display:none;margin-bottom:14px"></div>
         <div id="u-member-card" style="display:none;margin-bottom:16px"></div>
+        <div id="u-profile-form" style="display:none;grid-template-columns:1fr 1fr;gap:0 12px">
+          <div class="field"><label>Nombre</label><input id="u-nombre" type="text" placeholder="Nombre del miembro"></div>
+          <div class="field"><label>Apellido</label><input id="u-apellido" type="text" placeholder="Apellido del miembro"></div>
+          <div class="field"><label>Tel&eacute;fono principal</label><input id="u-tel" type="text" placeholder="(809) 000-0000"></div>
+          <div class="field"><label>Tel&eacute;fono alterno</label><input id="u-tel2" type="text" placeholder="Opcional"></div>
+          <div class="field" style="grid-column:span 2"><label>Correo</label><input id="u-email" type="email" placeholder="correo@dominio.com"></div>
+          <div class="field"><label>No. afiliado</label><input id="u-afiliado" type="text" placeholder="Si aplica"></div>
+          <div class="field"><label>Rango</label><input id="u-rango" type="text" placeholder="Si aplica"></div>
+          <div class="field"><label>Instituci&oacute;n origen</label><input id="u-inst" type="text" placeholder="Si aplica"></div>
+          <div class="field"><label>No. pensi&oacute;n</label><input id="u-pension" type="text" placeholder="Si aplica"></div>
+          <div class="field"><label>C&oacute;digo pensi&oacute;n</label><input id="u-codigo-pension" type="text" placeholder="Si aplica"></div>
+        </div>
         <div class="field"><label>Tipo de acceso</label>
           <select id="u-rol">
             <option value="member">Miembro de la app móvil</option>
@@ -1669,7 +1681,7 @@
         if (area === 'registros' && hasPermission('ver_registros')) loadRegistros();
         if (area === 'emergencias' && hasPermission('ver_emergencias')) loadEmergencias();
         if (area === 'telemedicina' && hasPermission('ver_telemedicina')) loadTelemedicina();
-        if (area === 'usuarios_app' && (hasPermission('ver_miembros') || hasPermission('gestionar_accesos'))) loadUsers();
+        if (area === 'usuarios_app' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
       if (area === 'categorias' && hasPermission('gestionar_categorias')) loadCategories();
       if (area === 'admins' && hasPermission('gestionar_admins')) {
         loadSistema();
@@ -1808,6 +1820,19 @@
       return (currentUser.permisosEfectivos || []).includes(permiso);
     }
 
+    function canManageAccess() {
+      return hasPermission('gestionar_accesos');
+    }
+
+    function canEditMembers() {
+      return hasPermission('editar_miembros');
+    }
+
+    function applyUsersPermissionsUI() {
+      const btn = document.getElementById('btn-new-user');
+      if (btn) btn.style.display = canManageAccess() ? 'inline-flex' : 'none';
+    }
+
     function setNavVisible(page, visible) {
       const item = document.querySelector(`.nav-item[onclick*="'${page}'"]`);
       if (item) item.style.display = visible ? 'flex' : 'none';
@@ -1815,7 +1840,7 @@
 
     function applyRoleUI() {
       setNavVisible('requests', hasPermission('ver_solicitudes'));
-      setNavVisible('users', hasPermission('ver_miembros') || hasPermission('gestionar_accesos'));
+      setNavVisible('users', hasPermission('ver_miembros') || canManageAccess() || canEditMembers());
       setNavVisible('registros', hasPermission('ver_registros'));
       setNavVisible('categories', hasPermission('gestionar_categorias'));
       setNavVisible('admins', hasPermission('gestionar_admins'));
@@ -1823,6 +1848,7 @@
       setNavVisible('logs', hasPermission('ver_logs'));
       setNavVisible('emergencias', hasPermission('ver_emergencias'));
       setNavVisible('telemedicina', hasPermission('ver_telemedicina'));
+      applyUsersPermissionsUI();
     }
 
     function mostrarCambioPassword() {
@@ -1868,7 +1894,7 @@
         document.getElementById('change-password-overlay').style.display = 'none';
         applyRoleUI();
         if (hasPermission('ver_solicitudes')) loadRequests();
-        if (hasPermission('ver_miembros') || hasPermission('gestionar_accesos')) loadUsers();
+        if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) loadUsers();
         if (hasPermission('ver_registros')) loadRegistros();
         if (hasPermission('gestionar_categorias')) loadCategories();
         if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
@@ -1904,7 +1930,7 @@
       } else {
         loadDashboard();
       }
-      if (hasPermission('ver_miembros') || hasPermission('gestionar_accesos')) loadUsers();
+      if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) loadUsers();
       if (hasPermission('ver_registros')) loadRegistros();
       if (hasPermission('gestionar_categorias')) loadCategories();
       if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
@@ -2049,7 +2075,7 @@
     async function refreshDashboard() {
       const jobs = [];
       if (hasPermission('ver_solicitudes')) jobs.push(loadRequests(false));
-      if (hasPermission('ver_miembros') || hasPermission('gestionar_accesos')) jobs.push(loadUsers(false));
+      if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) jobs.push(loadUsers(false));
       await Promise.all(jobs);
       loadDashboard();
     }
@@ -2283,6 +2309,7 @@
     }
 
     function renderUsers(data) {
+      applyUsersPermissionsUI();
       const tbody = document.getElementById('user-tbody');
       if (!data.length) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">No hay usuarios</td></tr>`;
@@ -2300,6 +2327,12 @@
           const cedula = u.cedula || u.cedulaUsuario || '-';
           const afiliado = u.noAfiliado || u.miembro?.noAfiliado || '-';
           const rango = u.rango || u.miembro?.rango || '-';
+          const canEdit = canEditMembers();
+          const canManage = canManageAccess();
+          const editLabel = canEdit ? 'Editar' : 'Ver';
+          const editClass = canEdit ? 'btn-primary' : 'btn-ghost';
+          const resetButton = canManage ? `<button class="btn btn-ghost btn-sm" onclick="resetUserPin('${toggleKey}')">&#128273; PIN</button>` : '';
+          const toggleButton = canManage ? `<button class="btn btn-sm" style="color:${u.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleUser('${toggleKey}')">${u.activo ? 'Desactivar' : 'Activar'}</button>` : '';
 
           // 2. Prevenimos el error del avatar si el nombre viene vacío
           const inicialN = (nom && nom.length > 0) ? nom[0].toUpperCase() : 'U';
@@ -2319,9 +2352,9 @@
           <td>${pillHTML(u.rol)}</td>
           <td>${pillHTML(u.activo ? 'activo' : 'inactivo')}</td>
           <td>
-            <button class="btn btn-ghost btn-sm" onclick="openEditUser('${uid}')">Ver</button>
-            <button class="btn btn-ghost btn-sm" onclick="resetUserPin('${toggleKey}')">&#128273; PIN</button>
-            <button class="btn btn-sm" style="color:${u.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleUser('${toggleKey}')">${u.activo ? 'Desactivar' : 'Activar'}</button>
+            <button class="btn ${editClass} btn-sm" onclick="openEditUser('${uid}')">${editLabel}</button>
+            ${resetButton}
+            ${toggleButton}
           </td>
         </tr>`;
         }).join('');
@@ -2352,6 +2385,8 @@
     }
 
     let selectedMemberForAccess = null;
+    let editingUserCedula = null;
+    let userFormMode = 'create';
 
     function setUserLookupStatus(type, message) {
       const el = document.getElementById('u-lookup-status');
@@ -2376,6 +2411,9 @@
       if (card) { card.style.display = 'none'; card.innerHTML = ''; }
       if (summary) { summary.style.display = 'none'; summary.innerHTML = ''; }
       if (form) form.style.display = 'block';
+      setProfileFormVisible(false);
+      clearUserProfileForm();
+      setProfileFieldsDisabled(false);
       if (btn) { btn.disabled = true; btn.textContent = 'Crear acceso'; btn.style.display = ''; }
       setUserLookupStatus('', '');
     }
@@ -2419,6 +2457,62 @@
       </div>`;
     }
 
+    function setProfileFormVisible(visible) {
+      const form = document.getElementById('u-profile-form');
+      if (form) form.style.display = visible ? 'grid' : 'none';
+    }
+
+    function setProfileFieldsDisabled(disabled) {
+      ['u-nombre', 'u-apellido', 'u-tel', 'u-tel2', 'u-email', 'u-afiliado', 'u-rango', 'u-inst', 'u-pension', 'u-codigo-pension', 'u-rol']
+        .forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = disabled;
+        });
+    }
+
+    function populateUserProfileForm(profile = {}) {
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value || ''; };
+      set('u-nombre', profile.nombre);
+      set('u-apellido', profile.apellido);
+      set('u-tel', profile.telefono);
+      set('u-tel2', profile.telefono2);
+      set('u-email', profile.email);
+      set('u-afiliado', profile.noAfiliado);
+      set('u-rango', profile.rango);
+      set('u-inst', profile.institucionOrigen);
+      set('u-pension', profile.pensionNumero);
+      set('u-codigo-pension', profile.codigoPension);
+    }
+
+    function clearUserProfileForm() {
+      populateUserProfileForm({});
+    }
+
+    function collectUserProfileForm() {
+      const get = id => document.getElementById(id)?.value.trim() || '';
+      return {
+        nombre: get('u-nombre'),
+        apellido: get('u-apellido'),
+        telefono: get('u-tel'),
+        telefono2: get('u-tel2'),
+        email: get('u-email'),
+        noAfiliado: get('u-afiliado'),
+        rango: get('u-rango'),
+        institucionOrigen: get('u-inst'),
+        pensionNumero: get('u-pension'),
+        codigoPension: get('u-codigo-pension'),
+      };
+    }
+
+    function validateUserProfileForm() {
+      const profile = collectUserProfileForm();
+      if (!profile.nombre || !profile.apellido) {
+        setUserLookupStatus('error', 'Nombre y apellido son requeridos para completar el registro.');
+        return null;
+      }
+      return profile;
+    }
+
     async function lookupUserCedula() {
       const cedula = document.getElementById('u-cedula').value.trim();
       if (!cedula) {
@@ -2432,26 +2526,50 @@
       try {
         const res = await apiFetchAdmin(`/members/${encodeURIComponent(cedula)}`);
         if (!res.ok) {
-          setUserLookupStatus('error', res.message || 'No se pudo consultar el miembro.');
+          if ((res.message || '').toLowerCase().includes('formato')) {
+            setUserLookupStatus('error', res.message);
+            return;
+          }
+          selectedMemberForAccess = { cedula };
+          clearUserProfileForm();
+          setProfileFormVisible(true);
+          document.getElementById('btn-save-user').disabled = false;
+          setUserLookupStatus('warning', res.message || 'La cedula no aparece en la Hermandad. Complete los datos para continuar el registro.');
           return;
         }
-        const member = res.data.member;
-        renderMemberCard(member, res.data);
+        const member = res.data.profile || res.data.member || { cedula: res.data.cedula || cedula };
+        if (res.data.member) renderMemberCard(member, res.data);
+        else {
+          const card = document.getElementById('u-member-card');
+          if (card) { card.style.display = 'none'; card.innerHTML = ''; }
+        }
+        populateUserProfileForm(member);
+        setProfileFormVisible(true);
         if (res.data.tieneAccesoApp) {
           setUserLookupStatus('warning', `Este miembro ya tiene acceso a la app (${res.data.rolApp || 'member'}).`);
           return;
         }
         selectedMemberForAccess = member;
         document.getElementById('btn-save-user').disabled = false;
-        setUserLookupStatus('success', 'Miembro verificado. Puede crear el acceso.');
+        setUserLookupStatus(res.data.enHermandad ? 'success' : 'warning',
+          res.data.enHermandad
+            ? 'Miembro verificado. Revise o complete los datos antes de crear el acceso.'
+            : 'La cedula no aparece en la Hermandad. Puede completar el registro manualmente.');
       } catch {
         setUserLookupStatus('error', 'No se pudo conectar con la base de datos. Intente nuevamente.');
       }
     }
 
     function openNewUser() {
+      if (!canManageAccess()) {
+        showToast('No tiene permiso para crear accesos');
+        return;
+      }
+      userFormMode = 'create';
+      editingUserCedula = null;
       document.getElementById('user-modal-title').textContent = 'Crear acceso app';
       document.getElementById('u-cedula').value = '';
+      document.getElementById('u-cedula').disabled = false;
       document.getElementById('u-rol').value = 'member';
       resetUserLookup();
       document.getElementById('modal-user').classList.add('open');
@@ -2462,12 +2580,10 @@
       const uid = String(id);
       const u = userSource().find(x => String(x.id) === uid || String(x._id) === uid);
       if (!u) return;
-      document.getElementById('user-modal-title').textContent = 'Detalle de acceso app';
-      document.getElementById('u-cedula').value = u.cedula || u.cedulaUsuario || '';
-      document.getElementById('u-rol').value = u.rol || 'member';
-      selectedMemberForAccess = null;
-      setUserLookupStatus('', '');
-      renderMemberCard({
+      userFormMode = 'edit';
+      editingUserCedula = u.cedula || u.cedulaUsuario || '';
+      const canEdit = canEditMembers();
+      const profile = {
         nombre: u.nombre || u.miembro?.nombre || 'Usuario',
         apellido: u.apellido || u.miembro?.apellido || '',
         cedula: u.cedula || u.cedulaUsuario || '',
@@ -2480,25 +2596,75 @@
         pensionNumero: u.pensionNumero || '',
         codigoPension: u.codigoPension || '',
         fechaIngreso: u.fechaIngreso || '',
-      }, { tieneAccesoApp: true });
-      document.getElementById('btn-save-user').disabled = true;
-      document.getElementById('btn-save-user').textContent = 'Acceso existente';
+      };
+      document.getElementById('user-modal-title').textContent = canEdit ? 'Editar acceso app' : 'Detalle de acceso app';
+      document.getElementById('u-cedula').value = editingUserCedula;
+      document.getElementById('u-cedula').disabled = true;
+      document.getElementById('u-rol').value = u.rol || 'member';
+      selectedMemberForAccess = profile;
+      setUserLookupStatus(canEdit ? 'info' : 'warning',
+        canEdit ? 'Puede editar los datos locales del acceso.' : 'Solo lectura. Necesita el permiso editar_miembros para modificar.');
+      renderMemberCard(profile, { tieneAccesoApp: true });
+      populateUserProfileForm(profile);
+      setProfileFormVisible(true);
+      setProfileFieldsDisabled(!canEdit);
+      const btn = document.getElementById('btn-save-user');
+      btn.disabled = !canEdit;
+      btn.style.display = canEdit ? '' : 'none';
+      btn.textContent = 'Guardar cambios';
       document.getElementById('user-create-form').style.display = 'block';
       document.getElementById('user-created-summary').style.display = 'none';
       document.getElementById('modal-user').classList.add('open');
     }
 
     async function saveUser() {
+      if (userFormMode === 'edit') {
+        if (!canEditMembers()) {
+          showToast('No tiene permiso para editar usuarios');
+          return;
+        }
+        const profile = validateUserProfileForm();
+        if (!profile) return;
+        const btn = document.getElementById('btn-save-user');
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+        try {
+          const rol = document.getElementById('u-rol').value || 'member';
+          const res = await apiFetchAdmin(`/app-users/${encodeURIComponent(editingUserCedula)}`, 'PUT', { rol, perfil: profile });
+          if (!res.ok) {
+            setUserLookupStatus('error', res.message || 'No se pudo guardar el usuario.');
+            btn.disabled = false;
+            btn.textContent = 'Guardar cambios';
+            return;
+          }
+          await loadUsers();
+          closeModal('modal-user');
+          showToast('Usuario actualizado');
+        } catch {
+          setUserLookupStatus('error', 'No se pudo guardar el usuario. Revise la conexión.');
+          btn.disabled = false;
+          btn.textContent = 'Guardar cambios';
+        }
+        return;
+      }
+
+      if (!canManageAccess()) {
+        showToast('No tiene permiso para crear accesos');
+        return;
+      }
       if (!selectedMemberForAccess) {
         await lookupUserCedula();
         if (!selectedMemberForAccess) return;
       }
+      const profile = validateUserProfileForm();
+      if (!profile) return;
       const btn = document.getElementById('btn-save-user');
       btn.disabled = true;
       btn.textContent = 'Creando...';
       try {
         const rol = document.getElementById('u-rol').value || 'member';
-        const res = await apiFetchAdmin(`/members/${encodeURIComponent(selectedMemberForAccess.cedula)}/grant-access`, 'POST', { rol });
+        const cedula = document.getElementById('u-cedula').value.trim() || selectedMemberForAccess.cedula;
+        const res = await apiFetchAdmin(`/members/${encodeURIComponent(cedula)}/grant-access`, 'POST', { rol, perfil: profile });
         if (!res.ok) {
           setUserLookupStatus('error', res.message || 'No se pudo crear el acceso.');
           btn.disabled = false;
@@ -2894,7 +3060,7 @@
     async function restoreSession() {
       if (!token) return;
       if (token === 'DEMO_TOKEN') {
-        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['gestionar_admins', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'gestionar_accesos', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'gestionar_categorias'] };
+        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['gestionar_admins', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'gestionar_accesos', 'editar_miembros', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'gestionar_categorias'] };
         enterApp();
         return;
       }

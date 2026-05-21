@@ -22,6 +22,7 @@ const adminRouter    = require('./src/routes/admin.routes');
 const registroRouter = require('./src/routes/registro.routes');
 const serviceStatusRouter = require('./src/routes/service-status.routes');
 const errorMiddleware = require('./src/middleware/error.middleware');
+const { ensureAppSchema } = require('./src/utils/ensureAppSchema');
 
 const app = express();
 
@@ -68,7 +69,11 @@ io.on('connection', (socket) => {
   if (admin?.tienePermiso(PERMISOS.VER_TELEMEDICINA)) socket.join('telemedicina');
   if (admin?.tienePermiso(PERMISOS.VER_SOLICITUDES)) socket.join('solicitudes');
   if (admin?.tienePermiso(PERMISOS.VER_REGISTROS)) socket.join('registros');
-  if (admin?.tienePermiso(PERMISOS.VER_MIEMBROS) || admin?.tienePermiso(PERMISOS.GESTIONAR_ACCESOS)) socket.join('usuarios_app');
+  if (
+    admin?.tienePermiso(PERMISOS.VER_MIEMBROS) ||
+    admin?.tienePermiso(PERMISOS.GESTIONAR_ACCESOS) ||
+    admin?.tienePermiso(PERMISOS.EDITAR_MIEMBROS)
+  ) socket.join('usuarios_app');
   if (admin?.tienePermiso(PERMISOS.GESTIONAR_CATEGORIAS)) socket.join('categorias');
   if (admin?.tienePermiso(PERMISOS.GESTIONAR_ADMINS)) socket.join('admins');
 
@@ -160,6 +165,8 @@ const start = async () => {
   try {
     await connectDB();
     await sequelize.sync({ alter: false, force: false });
+    const addedColumns = await ensureAppSchema(sequelize);
+    if (addedColumns.length) console.log(`Columnas App_* agregadas: ${addedColumns.join(', ')}`);
     console.log('Tablas App_* verificadas');
 
     const PORT = process.env.PORT || 3000;

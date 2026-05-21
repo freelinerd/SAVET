@@ -37,6 +37,45 @@ const AppAuth = sequelize.define('App_Auth', {
   ultimoAcceso: {
     type: DataTypes.DATE, field: 'ultimo_acceso',
   },
+  nombre: {
+    type: DataTypes.STRING(150), allowNull: true,
+  },
+  apellido: {
+    type: DataTypes.STRING(150), allowNull: true,
+  },
+  telefono: {
+    type: DataTypes.STRING(50), allowNull: true,
+  },
+  telefono2: {
+    type: DataTypes.STRING(50), allowNull: true, field: 'telefono_2',
+  },
+  email: {
+    type: DataTypes.STRING(150), allowNull: true,
+  },
+  noAfiliado: {
+    type: DataTypes.STRING(50), allowNull: true, field: 'no_afiliado',
+  },
+  rango: {
+    type: DataTypes.STRING(100), allowNull: true,
+  },
+  institucionOrigen: {
+    type: DataTypes.STRING(150), allowNull: true, field: 'institucion_origen',
+  },
+  pensionNumero: {
+    type: DataTypes.STRING(50), allowNull: true, field: 'pension_numero',
+  },
+  codigoPension: {
+    type: DataTypes.STRING(50), allowNull: true, field: 'codigo_pension',
+  },
+  fechaNacimiento: {
+    type: DataTypes.DATEONLY, allowNull: true, field: 'fecha_nacimiento',
+  },
+  fechaIngreso: {
+    type: DataTypes.DATEONLY, allowNull: true, field: 'fecha_ingreso',
+  },
+  origenRegistro: {
+    type: DataTypes.STRING(30), allowNull: false, defaultValue: 'manual', field: 'origen_registro',
+  },
 }, {
   tableName:  'App_Auth',
   timestamps: true,
