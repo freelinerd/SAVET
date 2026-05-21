@@ -85,7 +85,13 @@ La app usa por defecto:
 https://savet.veteranosrd.com/api
 ```
 
-Para pruebas locales se puede ejecutar:
+En modo desarrollo, la app usa por defecto la IP local de pruebas:
+
+```text
+http://192.168.100.41:3000/api
+```
+
+Para probar contra otro servidor local se puede ejecutar:
 
 ```powershell
 flutter run --dart-define=SAVET_API_BASE_URL=http://192.168.10.3:3000/api

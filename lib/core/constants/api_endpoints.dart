@@ -8,9 +8,13 @@
 class ApiEndpoints {
   ApiEndpoints._();
 
+  static const String productionBaseUrl = 'https://savet.veteranosrd.com/api';
+  static const String localDevBaseUrl = 'http://192.168.100.41:3000/api';
+  static const bool _isReleaseBuild = bool.fromEnvironment('dart.vm.product');
+
   static const String baseUrl = String.fromEnvironment(
     'SAVET_API_BASE_URL',
-    defaultValue: 'https://savet.veteranosrd.com/api',
+    defaultValue: _isReleaseBuild ? productionBaseUrl : localDevBaseUrl,
   );
 
   // Auth
