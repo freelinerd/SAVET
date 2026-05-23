@@ -1,0 +1,114 @@
+# SAVET - Guia rapida para despliegue en servidor Windows
+
+Dominio publico propuesto para app movil:
+
+- `https://savet.veteranosrd.com`
+
+Servicio local esperado:
+
+- `http://localhost:3000`
+- Alternativa interna: `http://192.168.10.3:3000`
+
+## 1. Requisitos
+
+- Windows Server con acceso a la red interna.
+- Node.js LTS instalado.
+- Acceso del servidor a SQL Server de la Hermandad.
+- Public Hostname de Cloudflare Tunnel:
+  - Hostname: `savet.veteranosrd.com`
+  - Service: `http://localhost:3000`
+
+## 2. Variables de entorno
+
+Dentro de `backend`, copiar:
+
+```powershell
+copy .env.production.example .env
+notepad .env
+```
+
+Completar en `.env`:
+
+- `DB_HOST`
+- `DB_NAME`
+- `DB_USER`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+- `ADMIN_PASSWORD`
+
+Notas:
+
+- `DB_USER` debe ser de solo lectura para tablas existentes de la Hermandad.
+- El sistema solo escribe en tablas propias `App_*`.
+- `PUBLIC_API_HOSTS=savet.veteranosrd.com` mantiene el panel admin fuera del acceso publico del tunel.
+
+## 3. Instalacion
+
+Desde PowerShell:
+
+```powershell
+cd C:\SAVET\backend
+npm ci --omit=dev
+npm run sync
+npm run seed
+```
+
+## 4. Probar manualmente
+
+```powershell
+npm start
+```
+
+Abrir:
+
+- Salud API: `http://localhost:3000/api/health`
+- Panel interno: `http://192.168.10.3:3000/admin/`
+- API publica por tunel: `https://savet.veteranosrd.com/api/health`
+
+## 5. Mantener encendido con PM2
+
+```powershell
+npm install -g pm2
+cd C:\SAVET\backend
+pm2 start server.js --name savet-api
+pm2 save
+```
+
+Para ver estado:
+
+```powershell
+pm2 status
+pm2 logs savet-api
+```
+
+En Windows, si desean que PM2 levante despues de reiniciar el servidor, pueden usar `pm2-windows-startup`, NSSM o una tarea programada que ejecute `pm2 resurrect`.
+
+## 6. Panel admin interno
+
+El panel se sirve desde:
+
+- `http://192.168.10.3:3000/admin/`
+
+Si tienen DNS interno, crear un registro como:
+
+- `panel.savet` -> `192.168.10.3`
+
+Entonces el personal podria usar:
+
+- `http://panel.savet:3000/admin/`
+
+## 7. Datos de miembros
+
+Esta version consulta directamente SQL Server:
+
+- `[Cooperativa].[Socio]`
+- `[Pensionado].[SocioPensionado]`
+
+Si prefieren que SAVET use una API existente en lugar de SQL Server directo, enviar:
+
+- URL base de la API.
+- Metodo de autenticacion.
+- Endpoint para buscar por cedula.
+- Ejemplo de respuesta JSON.
+
+Con eso se adapta el servicio de consulta sin cambiar la app movil ni el panel.

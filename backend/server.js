@@ -138,6 +138,14 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'SAVET API',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // ── Rutas App Móvil ───────────────────────────────────────────────
 app.use('/api/auth',       authRouter);
 app.use('/api/requests',   requestRouter);
