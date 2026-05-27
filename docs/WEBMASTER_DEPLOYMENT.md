@@ -65,6 +65,8 @@ Abrir:
 - Panel interno: `http://192.168.10.3:3000/admin/`
 - API publica por tunel: `https://savet.veteranosrd.com/api/health`
 
+Nota: la ruta correcta es `/api/health`.
+
 ## 5. Mantener encendido con PM2
 
 ```powershell

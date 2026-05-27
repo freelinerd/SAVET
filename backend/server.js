@@ -25,6 +25,8 @@ const errorMiddleware = require('./src/middleware/error.middleware');
 const { ensureAppSchema } = require('./src/utils/ensureAppSchema');
 
 const app = express();
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '1', 10);
+app.set('trust proxy', Number.isFinite(trustProxyHops) && trustProxyHops > 0 ? trustProxyHops : 1);
 
 //  WEBSOCKETS: Envolver Express en HTTP e iniciar Socket.io ──
 const server = http.createServer(app);
@@ -131,13 +133,6 @@ app.use((req, res, next) => {
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
 app.use('/assets', express.static(path.join(__dirname, '../assets')));
 
-// ── Rate Limiting ─────────────────────────────────────────────────
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100
-});
-app.use('/api/', limiter);
-
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
@@ -145,6 +140,13 @@ app.get('/api/health', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// ── Rate Limiting ─────────────────────────────────────────────────
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100
+});
+app.use('/api/', limiter);
 
 // ── Rutas App Móvil ───────────────────────────────────────────────
 app.use('/api/auth',       authRouter);
