@@ -1,15 +1,15 @@
-const { DataTypes } = require('sequelize');
+const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { strip } = require('../utils/cedula');
 
-/**
- * App_VerificationCodes
- *
- * Codigos temporales para validar que el telefono registrado en la Hermandad
- * pertenece a la persona que esta creando su acceso movil.
- */
-const AppVerificationCode = sequelize.define('App_VerificationCodes', {
+class AppVerificationCode extends Model {
+  async checkCode(codigo) {
+    return bcrypt.compare(codigo, this.codigoHash);
+  }
+}
+
+AppVerificationCode.init({
   id: {
     type: DataTypes.INTEGER,
     autoIncrement: true,
@@ -55,6 +55,8 @@ const AppVerificationCode = sequelize.define('App_VerificationCodes', {
     field: 'ip_solicitud',
   },
 }, {
+  sequelize,
+  modelName: 'App_VerificationCodes',
   tableName: 'App_VerificationCodes',
   timestamps: true,
   createdAt: 'created_at',
@@ -68,9 +70,5 @@ const AppVerificationCode = sequelize.define('App_VerificationCodes', {
 AppVerificationCode.beforeCreate(async (record) => {
   record.codigoHash = await bcrypt.hash(record.codigoHash, 12);
 });
-
-AppVerificationCode.prototype.checkCode = async function (codigo) {
-  return bcrypt.compare(codigo, this.codigoHash);
-};
 
 module.exports = AppVerificationCode;

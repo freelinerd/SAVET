@@ -1,9 +1,58 @@
-const { DataTypes } = require('sequelize');
+const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { ROLES, calcularPermisos } = require('../utils/permisos');
 
-const AdminUser = sequelize.define('App_AdminUsers', {
+const legacyRoleFromDepartamento = (departamento) => {
+  const map = {
+    'Medico y Salud': 'coordinador_medico',
+    'Médico y Salud': 'coordinador_medico',
+    'Legal y Asesoria': 'coordinador_legal',
+    'Legal y Asesoría': 'coordinador_legal',
+    Administrativo: 'coordinador_administrativo',
+    'Beneficios y Pagos': 'coordinador_beneficios',
+  };
+  return map[departamento] || 'soporte';
+};
+
+class AdminUser extends Model {
+  async checkPassword(pwd) {
+    return bcrypt.compare(pwd, this.passwordHash);
+  }
+
+  getPermisos() {
+    const rol = this.rol === 'admin' ? legacyRoleFromDepartamento(this.departamento) : this.rol;
+    return calcularPermisos(rol, this.permisosAgregados, this.permisosRemovidos);
+  }
+
+  tienePermiso(permiso) {
+    return this.getPermisos().includes(permiso);
+  }
+
+  toPublic() {
+    const rol = this.rol === 'admin' ? legacyRoleFromDepartamento(this.departamento) : this.rol;
+    const rolInfo = ROLES[rol] || {};
+    return {
+      id:                  this.id,
+      codigoHVP:           this.codigoHVP,
+      nombre:              this.nombre,
+      apellido:            this.apellido,
+      email:               this.email,
+      telefono:            this.telefono,
+      rol,
+      rolLabel:            rolInfo.label || this.rol,
+      departamento:        this.departamento || rolInfo.departamento || null,
+      permisosAgregados:   this.permisosAgregados,
+      permisosRemovidos:   this.permisosRemovidos,
+      permisosEfectivos:   this.getPermisos(),
+      debecambiarPassword: this.debecambiarPassword,
+      activo:              this.activo,
+      ultimoAcceso:        this.ultimoAcceso,
+    };
+  }
+}
+
+AdminUser.init({
   id: {
     type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true,
   },
@@ -29,7 +78,6 @@ const AdminUser = sequelize.define('App_AdminUsers', {
     type: DataTypes.STRING(60), allowNull: false, field: 'password_hash',
   },
 
-  // Rol predefinido — define los permisos base
   rol: {
     type:         DataTypes.STRING(40),
     allowNull:    false,
@@ -39,11 +87,8 @@ const AdminUser = sequelize.define('App_AdminUsers', {
     },
   },
 
-  // Departamento filtrado (viene del rol pero puede sobreescribirse)
   departamento: { type: DataTypes.STRING(100) },
 
-  // ── Overrides individuales de permisos ────────────────────────
-  // Permisos extra sobre el rol base (JSON array)
   permisosAgregados: {
     type:         DataTypes.TEXT,
     defaultValue: '[]',
@@ -57,7 +102,6 @@ const AdminUser = sequelize.define('App_AdminUsers', {
     },
   },
 
-  // Permisos removidos del rol base (JSON array)
   permisosRemovidos: {
     type:         DataTypes.TEXT,
     defaultValue: '[]',
@@ -71,8 +115,6 @@ const AdminUser = sequelize.define('App_AdminUsers', {
     },
   },
 
-  // ── Contraseña temporal ───────────────────────────────────────
-  // true = el admin debe cambiar su contraseña en el próximo login
   debecambiarPassword: {
     type:         DataTypes.BOOLEAN,
     defaultValue: true,
@@ -86,69 +128,23 @@ const AdminUser = sequelize.define('App_AdminUsers', {
   ultimoAcceso: {
     type: DataTypes.DATE, field: 'ultimo_acceso',
   },
-
 }, {
+  sequelize,
+  modelName:  'App_AdminUsers',
   tableName:  'App_AdminUsers',
   timestamps: true,
   createdAt:  'created_at',
   updatedAt:  'updated_at',
 });
 
-// ── Hooks ─────────────────────────────────────────────────────────
-AdminUser.beforeCreate(async (r) => {
-  r.passwordHash = await bcrypt.hash(r.passwordHash, 12);
+AdminUser.beforeCreate(async (record) => {
+  record.passwordHash = await bcrypt.hash(record.passwordHash, 12);
 });
-AdminUser.beforeUpdate(async (r) => {
-  if (r.changed('passwordHash')) {
-    r.passwordHash = await bcrypt.hash(r.passwordHash, 12);
+
+AdminUser.beforeUpdate(async (record) => {
+  if (record.changed('passwordHash')) {
+    record.passwordHash = await bcrypt.hash(record.passwordHash, 12);
   }
 });
-
-// ── Métodos ───────────────────────────────────────────────────────
-AdminUser.prototype.checkPassword = async function (pwd) {
-  return bcrypt.compare(pwd, this.passwordHash);
-};
-
-const legacyRoleFromDepartamento = (departamento) => {
-  const map = {
-    'Médico y Salud': 'coordinador_medico',
-    'Legal y Asesoría': 'coordinador_legal',
-    Administrativo: 'coordinador_administrativo',
-    'Beneficios y Pagos': 'coordinador_beneficios',
-  };
-  return map[departamento] || 'soporte';
-};
-
-// Permisos efectivos = rol base + agregados - removidos
-AdminUser.prototype.getPermisos = function () {
-  const rol = this.rol === 'admin' ? legacyRoleFromDepartamento(this.departamento) : this.rol;
-  return calcularPermisos(rol, this.permisosAgregados, this.permisosRemovidos);
-};
-
-AdminUser.prototype.tienePermiso = function (permiso) {
-  return this.getPermisos().includes(permiso);
-};
-
-AdminUser.prototype.toPublic = function () {
-  const rol = this.rol === 'admin' ? legacyRoleFromDepartamento(this.departamento) : this.rol;
-  const rolInfo = ROLES[rol] || {};
-  return {
-    id:                   this.id,
-    codigoHVP:            this.codigoHVP,
-    nombre:               this.nombre,
-    apellido:             this.apellido,
-    email:                this.email,
-    telefono:             this.telefono,
-    rol,
-    rolLabel:             rolInfo.label || this.rol,
-    departamento:         this.departamento || rolInfo.departamento || null,
-    permisosAgregados:    this.permisosAgregados,
-    permisosRemovidos:    this.permisosRemovidos,
-    permisosEfectivos:    this.getPermisos(),
-    debecambiarPassword:  this.debecambiarPassword,
-    activo:               this.activo,
-    ultimoAcceso:         this.ultimoAcceso,
-  };
-};
 
 module.exports = AdminUser;

@@ -1,4 +1,4 @@
-const { DataTypes } = require('sequelize');
+const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { strip } = require('../utils/cedula');
@@ -6,12 +6,13 @@ const { strip } = require('../utils/cedula');
 const isBcryptHash = (value) =>
   typeof value === 'string' && /^\$2[aby]\$\d{2}\$/.test(value);
 
-/**
- * App_Auth — tabla NUESTRA en la DB de la Hermandad.
- * Guarda el PIN de acceso de cada miembro.
- * La cédula se guarda SIN guiones (00111709903) para coincidir con su DB.
- */
-const AppAuth = sequelize.define('App_Auth', {
+class AppAuth extends Model {
+  async checkPin(pin) {
+    return bcrypt.compare(pin, this.pinHash);
+  }
+}
+
+AppAuth.init({
   id: {
     type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true,
   },
@@ -19,7 +20,6 @@ const AppAuth = sequelize.define('App_Auth', {
     type:      DataTypes.STRING(15),
     allowNull: false,
     unique:    true,
-    // Normalizar antes de guardar — siempre sin guiones
     set(val) { this.setDataValue('cedula', strip(val)); },
   },
   pinHash: {
@@ -77,28 +77,24 @@ const AppAuth = sequelize.define('App_Auth', {
     type: DataTypes.STRING(30), allowNull: false, defaultValue: 'manual', field: 'origen_registro',
   },
 }, {
+  sequelize,
+  modelName:  'App_Auth',
   tableName:  'App_Auth',
   timestamps: true,
   createdAt:  'created_at',
   updatedAt:  'updated_at',
 });
 
-// Hash del PIN antes de crear
 AppAuth.beforeCreate(async (record) => {
   if (!isBcryptHash(record.pinHash)) {
     record.pinHash = await bcrypt.hash(record.pinHash, 12);
   }
 });
 
-// Hash del PIN si cambió en update
 AppAuth.beforeUpdate(async (record) => {
   if (record.changed('pinHash') && !isBcryptHash(record.pinHash)) {
     record.pinHash = await bcrypt.hash(record.pinHash, 12);
   }
 });
-
-AppAuth.prototype.checkPin = async function (pin) {
-  return bcrypt.compare(pin, this.pinHash);
-};
 
 module.exports = AppAuth;
