@@ -30,7 +30,8 @@ notepad .env
 Completar en `.env`:
 
 - `DB_HOST`
-- `DB_NAME`
+- `DB_APP_NAME`
+- `DB_READ_NAME`
 - `DB_USER`
 - `DB_PASSWORD`
 - `JWT_SECRET`
@@ -38,8 +39,10 @@ Completar en `.env`:
 
 Notas:
 
-- `DB_USER` debe ser de solo lectura para tablas existentes de la Hermandad.
-- El sistema solo escribe en tablas propias `App_*`.
+- `DB_USER` puede escribir en `dbSavetHermandad`, pero debe ser solo lectura sobre `SFA_Pensionado`.
+- El sistema escribe y lee sus tablas propias `App_*` en `dbSavetHermandad`.
+- El sistema consulta la base oficial `SFA_Pensionado` solo con `SELECT`.
+- Si usan usuarios SQL separados, pueden configurar `DB_APP_USER` / `DB_APP_PASSWORD` para SAVET y `DB_READ_USER` / `DB_READ_PASSWORD` para la base oficial.
 - `PUBLIC_API_HOSTS=savet.veteranosrd.com` mantiene el panel admin fuera del acceso publico del tunel.
 
 ## 3. Instalacion
@@ -105,6 +108,14 @@ Esta version consulta directamente SQL Server:
 
 - `[Cooperativa].[Socio]`
 - `[Pensionado].[SocioPensionado]`
+
+La escritura de SAVET queda separada en:
+
+- `dbSavetHermandad`
+
+La lectura oficial de miembros queda en:
+
+- `SFA_Pensionado`
 
 Si prefieren que SAVET use una API existente en lugar de SQL Server directo, enviar:
 

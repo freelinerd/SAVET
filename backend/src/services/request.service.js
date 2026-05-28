@@ -139,15 +139,18 @@ const getStats = async (adminDepartamento = null) => {
   const whereClause = adminDepartamento
     ? `WHERE departamento = '${adminDepartamento}'`
     : '';
+  const solicitudesTable = sequelize.getDialect() === 'mssql'
+    ? '[App_Solicitudes]'
+    : '"App_Solicitudes"';
 
   const [totales, porEstado, porDepartamento] = await Promise.all([
     Request.count({ where: adminDepartamento ? { departamento: adminDepartamento } : {} }),
     sequelize.query(
-      `SELECT estado, COUNT(*) AS total FROM "App_Solicitudes" ${whereClause} GROUP BY estado`,
+      `SELECT estado, COUNT(*) AS total FROM ${solicitudesTable} ${whereClause} GROUP BY estado`,
       { type: QueryTypes.SELECT }
     ),
     sequelize.query(
-      `SELECT departamento, COUNT(*) AS total FROM "App_Solicitudes" GROUP BY departamento`,
+      `SELECT departamento, COUNT(*) AS total FROM ${solicitudesTable} GROUP BY departamento`,
       { type: QueryTypes.SELECT }
     ),
   ]);

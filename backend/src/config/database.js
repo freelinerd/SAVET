@@ -1,59 +1,75 @@
 const { Sequelize } = require('sequelize');
 
-/**
- * Conexión a la base de datos.
- *
- * DEV_MODE=true  → PostgreSQL (Neon.tech) para desarrollo y pruebas
- * DEV_MODE=false → SQL Server (Hermandad) para producción
- *
- * Solo cambia la variable DEV_MODE en .env para alternar entre ambas.
- */
+const isDev = process.env.DEV_MODE === 'true';
+const isDevelopmentLog = process.env.NODE_ENV === 'development';
+
+const logging = isDevelopmentLog ? (msg) => console.log(`[SQL] ${msg}`) : false;
+
+const sqlServerOptions = {
+  host:    process.env.DB_HOST,
+  port:    parseInt(process.env.DB_PORT, 10) || 1433,
+  dialect: 'mssql',
+  dialectOptions: {
+    options: {
+      encrypt:                process.env.DB_ENCRYPT === 'true',
+      trustServerCertificate: process.env.DB_TRUST_CERT === 'true',
+      enableArithAbort:       true,
+      requestTimeout:         30000,
+    },
+  },
+  logging,
+};
+
+const createSqlServerConnection = ({ database, user, password }) =>
+  new Sequelize(database, user, password, sqlServerOptions);
 
 let sequelize;
+let hermandadSequelize;
 
-if (process.env.DEV_MODE === 'true') {
-  // ── PostgreSQL (Neon.tech) ──────────────────────────────────────
+if (isDev) {
   sequelize = new Sequelize(process.env.DATABASE_URL, {
     dialect: 'postgres',
     dialectOptions: {
       ssl: { require: true, rejectUnauthorized: false },
     },
-    logging: (msg) => console.log(`[SQL] ${msg}`),
+    logging,
   });
+
+  // En desarrollo, la tabla test_miembros vive en la misma base de prueba.
+  hermandadSequelize = sequelize;
 } else {
-  // ── SQL Server (Hermandad) ──────────────────────────────────────
-  sequelize = new Sequelize(
-    process.env.DB_NAME,
-    process.env.DB_USER,
-    process.env.DB_PASSWORD,
-    {
-      host:    process.env.DB_HOST,
-      port:    parseInt(process.env.DB_PORT) || 1433,
-      dialect: 'mssql',
-      dialectOptions: {
-        options: {
-          encrypt:                process.env.DB_ENCRYPT     === 'true',
-          trustServerCertificate: process.env.DB_TRUST_CERT  === 'true',
-          enableArithAbort:       true,
-          requestTimeout:         30000,
-        },
-      },
-      logging: process.env.NODE_ENV === 'development'
-        ? (msg) => console.log(`[SQL] ${msg}`)
-        : false,
-    }
-  );
+  const appDatabase = process.env.DB_APP_NAME || process.env.DB_NAME || 'dbSavetHermandad';
+  const readDatabase = process.env.DB_READ_NAME || process.env.DB_HERMANDAD_NAME || 'SFA_Pensionado';
+
+  sequelize = createSqlServerConnection({
+    database: appDatabase,
+    user:     process.env.DB_APP_USER || process.env.DB_USER,
+    password: process.env.DB_APP_PASSWORD || process.env.DB_PASSWORD,
+  });
+
+  hermandadSequelize = createSqlServerConnection({
+    database: readDatabase,
+    user:     process.env.DB_READ_USER || process.env.DB_USER,
+    password: process.env.DB_READ_PASSWORD || process.env.DB_PASSWORD,
+  });
 }
 
 const connectDB = async () => {
   try {
     await sequelize.authenticate();
-    const modo = process.env.DEV_MODE === 'true' ? 'PostgreSQL (Neon)' : 'SQL Server (Hermandad)';
-    console.log(`✅  Conectado a: ${modo}`);
+    const appLabel = isDev
+      ? 'PostgreSQL DEV'
+      : `SQL Server SAVET (${process.env.DB_APP_NAME || process.env.DB_NAME || 'dbSavetHermandad'})`;
+    console.log(`Conectado a base SAVET: ${appLabel}`);
+
+    if (!isDev) {
+      await hermandadSequelize.authenticate();
+      console.log(`Conectado a base Hermandad solo lectura: ${process.env.DB_READ_NAME || process.env.DB_HERMANDAD_NAME || 'SFA_Pensionado'}`);
+    }
   } catch (err) {
-    console.error('❌  Error de conexión:', err.message);
+    console.error('Error de conexion:', err.message);
     process.exit(1);
   }
 };
 
-module.exports = { sequelize, connectDB };
+module.exports = { sequelize, hermandadSequelize, connectDB };

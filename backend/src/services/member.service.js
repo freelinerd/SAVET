@@ -1,4 +1,4 @@
-const { sequelize } = require('../config/database');
+const { sequelize, hermandadSequelize } = require('../config/database');
 const { QueryTypes } = require('sequelize');
 
 /**
@@ -12,11 +12,12 @@ const { QueryTypes } = require('sequelize');
  */
 
 const IS_DEV = process.env.DEV_MODE === 'true';
+const readDb = IS_DEV ? sequelize : hermandadSequelize;
 
 // ── MODO DEV: tabla de prueba en PostgreSQL ───────────────────────
 const findMemberByCedulaDev = async (cedula) => {
   const cedulaLimpia = cedula.replace(/-/g, '');
-  const results = await sequelize.query(
+  const results = await readDb.query(
     `SELECT
        id, cedula, "noAfiliado", nombre, apellido,
        telefono, email, "pensionNumero", "codigoPension",
@@ -44,7 +45,7 @@ const findMemberByCedulaDev = async (cedula) => {
 };
 
 const searchMembersDev = async (query) => {
-  const results = await sequelize.query(
+  const results = await readDb.query(
     `SELECT id, cedula, "noAfiliado", nombre, apellido, telefono, email
      FROM test_miembros
      WHERE cedula ILIKE :q OR nombre ILIKE :q OR apellido ILIKE :q
@@ -57,7 +58,7 @@ const searchMembersDev = async (query) => {
 // ── MODO PRODUCCIÓN: tablas reales de la Hermandad (SQL Server) ───
 const findMemberByCedulaProd = async (cedula) => {
   const cedulaLimpia = cedula.replace(/-/g, '');
-  const results = await sequelize.query(
+  const results = await readDb.query(
     `SELECT
        s.SocioID                AS id,
        s.Cedula11Digitos        AS cedula,
@@ -101,7 +102,7 @@ const findMemberByCedulaProd = async (cedula) => {
 };
 
 const searchMembersProd = async (query) => {
-  const results = await sequelize.query(
+  const results = await readDb.query(
     `SELECT TOP 20
        s.SocioID         AS id,
        s.Cedula11Digitos AS cedula,

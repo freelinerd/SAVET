@@ -3,7 +3,7 @@
  * Uso: node src/utils/testConnection.js
  */
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
-const { sequelize, connectDB } = require('../config/database');
+const { sequelize, hermandadSequelize, connectDB } = require('../config/database');
 const { QueryTypes } = require('sequelize');
 
 const IS_DEV = process.env.DEV_MODE === 'true';
@@ -18,7 +18,7 @@ async function test() {
   if (IS_DEV) {
     // Verificar PostgreSQL
     try {
-      const [{ total }] = await sequelize.query(
+      const [{ total }] = await hermandadSequelize.query(
         `SELECT COUNT(*) AS total FROM test_miembros`,
         { type: QueryTypes.SELECT }
       );
@@ -28,7 +28,7 @@ async function test() {
     }
 
     try {
-      const [{ total }] = await sequelize.query(
+      const [{ total }] = await hermandadSequelize.query(
         `SELECT COUNT(*) AS total FROM "App_Auth"`,
         { type: QueryTypes.SELECT }
       );
@@ -72,6 +72,6 @@ async function test() {
 
 test().catch(err => {
   console.error('\n❌  Error:', err.message);
-  console.error('\n    Verifica DATABASE_URL en .env\n');
+  console.error('\n    Verifica las variables de base de datos en .env\n');
   process.exit(1);
 });
