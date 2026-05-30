@@ -908,6 +908,62 @@
       padding-top: 20px;
     }
 
+    .dossier-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-top: 16px;
+      border-bottom: 1px solid var(--g100);
+      scrollbar-width: thin;
+    }
+
+    .dossier-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 9px 13px;
+      border: 1px solid var(--g100);
+      border-bottom: 0;
+      border-radius: 7px 7px 0 0;
+      background: var(--g50);
+      color: var(--g600);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .dossier-tab:hover {
+      background: white;
+      color: var(--navy);
+    }
+
+    .dossier-tab.active {
+      background: white;
+      color: var(--navy);
+      box-shadow: inset 0 3px 0 var(--navy);
+    }
+
+    .dossier-tab-count {
+      min-width: 20px;
+      padding: 1px 5px;
+      border-radius: 10px;
+      background: var(--navy-l);
+      color: var(--navy);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .dossier-tab-panel {
+      display: none;
+    }
+
+    .dossier-tab-panel.active {
+      display: block;
+    }
+
     .member-section-title {
       display: flex;
       align-items: center;
@@ -1108,6 +1164,12 @@
 
       .clinical-form-grid .field {
         grid-column: span 1 !important;
+      }
+
+      .dossier-tab {
+        min-height: 40px;
+        padding: 8px 11px;
+        font-size: 12px;
       }
     }
   </style>
@@ -1924,6 +1986,8 @@
     let currentRequestId = null;
     let currentMedicalCedula = null;
     let currentMedicalData = null;
+    let activeMedicalDossierTab = 'resumen';
+    let activeMemberDossierTab = 'perfil';
     const realtimeRefreshTimers = {};
 
     // Realtime notifications
@@ -3196,6 +3260,7 @@
 
     async function consultMemberDetails(encodedCedula) {
       const detail = document.getElementById('member-lookup-detail');
+      activeMemberDossierTab = 'perfil';
       detail.innerHTML = '<div class="table-card" style="padding:24px;text-align:center;color:var(--g400)">Cargando ficha del miembro...</div>';
 
       try {
@@ -3246,76 +3311,110 @@
             </div>
           </div>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128100; Identidad y afiliacion</div>
-            <div class="member-info-grid">
-              ${dossierInfoBox('Cedula', cedula)}
-              ${dossierInfoBox('No. afiliado', member.noAfiliado)}
-              ${dossierInfoBox('ID interno', member.id)}
-              ${dossierInfoBox('Fecha de nacimiento', dossierDate(member.fechaNacimiento))}
-              ${dossierInfoBox('Fecha de ingreso', dossierDate(member.fechaIngreso))}
-              ${dossierInfoBox('Direccion', member.direccion)}
+          <div id="member-dossier-tabs">
+            <div class="dossier-tabs" role="tablist" aria-label="Secciones de la ficha del miembro">
+              <button class="dossier-tab active" role="tab" aria-selected="true" data-tab="perfil" onclick="switchDossierTab('member-dossier-tabs','perfil',this)">&#128100; Perfil</button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="servicios" onclick="switchDossierTab('member-dossier-tabs','servicios',this)">&#128179; Servicios <span class="dossier-tab-count">${escapeMemberText(data.resumen?.servicios ?? 0)}</span></button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="cuenta" onclick="switchDossierTab('member-dossier-tabs','cuenta',this)">&#128241; Cuenta SAVET</button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="actividad" onclick="switchDossierTab('member-dossier-tabs','actividad',this)">&#128202; Actividad</button>
             </div>
-          </section>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128222; Contacto</div>
-            <div class="member-info-grid">
-              ${dossierInfoBox('Telefono principal', member.telefono)}
-              ${dossierInfoBox('Telefono alterno', member.telefono2)}
-              ${dossierInfoBox('Correo electronico', member.email)}
+            <div class="dossier-tab-panel active" role="tabpanel" data-panel="perfil">
+              <section class="member-section">
+                <div class="member-section-title">&#128100; Identidad y afiliacion</div>
+                <div class="member-info-grid">
+                  ${dossierInfoBox('Cedula', cedula)}
+                  ${dossierInfoBox('No. afiliado', member.noAfiliado)}
+                  ${dossierInfoBox('ID interno', member.id)}
+                  ${dossierInfoBox('Fecha de nacimiento', dossierDate(member.fechaNacimiento))}
+                  ${dossierInfoBox('Fecha de ingreso', dossierDate(member.fechaIngreso))}
+                  ${dossierInfoBox('Direccion', member.direccion)}
+                </div>
+              </section>
+
+              <section class="member-section">
+                <div class="member-section-title">&#128222; Contacto</div>
+                <div class="member-info-grid">
+                  ${dossierInfoBox('Telefono principal', member.telefono)}
+                  ${dossierInfoBox('Telefono alterno', member.telefono2)}
+                  ${dossierInfoBox('Correo electronico', member.email)}
+                </div>
+              </section>
+
+              <section class="member-section">
+                <div class="member-section-title">&#128196; Pension y cooperativa</div>
+                <div class="member-info-grid">
+                  ${dossierInfoBox('Institucion', member.institucionOrigen)}
+                  ${dossierInfoBox('Rango', member.rango)}
+                  ${dossierInfoBox('No. pension', member.pensionNumero)}
+                  ${dossierInfoBox('Codigo pension', member.codigoPension)}
+                  ${dossierInfoBox('Cuenta de transferencia', member.cuentaTransferencia)}
+                  ${dossierInfoBox('Pension mensual', dossierMoney(member.sueldo))}
+                  ${dossierInfoBox('Ahorro mensual', dossierMoney(member.ahorroMensual))}
+                  ${dossierInfoBox('Aporte mensual', dossierMoney(member.aporteMensual))}
+                  ${dossierInfoBox('Primer descuento', dossierDate(member.fechaPrimerDescuento))}
+                  ${dossierInfoBox('Ultimo descuento', dossierDate(member.fechaUltimoDescuento))}
+                </div>
+              </section>
             </div>
-          </section>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128196; Pension y cooperativa</div>
-            <div class="member-info-grid">
-              ${dossierInfoBox('Institucion', member.institucionOrigen)}
-              ${dossierInfoBox('Rango', member.rango)}
-              ${dossierInfoBox('No. pension', member.pensionNumero)}
-              ${dossierInfoBox('Codigo pension', member.codigoPension)}
-              ${dossierInfoBox('Cuenta de transferencia', member.cuentaTransferencia)}
-              ${dossierInfoBox('Pension mensual', dossierMoney(member.sueldo))}
-              ${dossierInfoBox('Ahorro mensual', dossierMoney(member.ahorroMensual))}
-              ${dossierInfoBox('Aporte mensual', dossierMoney(member.aporteMensual))}
-              ${dossierInfoBox('Primer descuento', dossierDate(member.fechaPrimerDescuento))}
-              ${dossierInfoBox('Ultimo descuento', dossierDate(member.fechaUltimoDescuento))}
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="servicios">
+              <section class="member-section">
+                <div class="member-section-title">&#128179; Servicios inscritos</div>
+                ${renderDossierServices(data.servicios || [])}
+              </section>
             </div>
-          </section>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128179; Servicios inscritos</div>
-            ${renderDossierServices(data.servicios || [])}
-          </section>
-
-          <section class="member-section">
-            <div class="member-section-title">&#128241; Cuenta digital SAVET</div>
-            <div class="member-info-grid">
-              ${dossierInfoBox('Estado', accountLabel)}
-              ${dossierInfoBox('Rol', account?.rol)}
-              ${dossierInfoBox('Origen del registro', account?.origenRegistro)}
-              ${dossierInfoBox('Ultimo acceso', dossierDateTime(account?.ultimoAcceso))}
-              ${dossierInfoBox('Cuenta creada', dossierDateTime(account?.creadoEn))}
-              ${dossierInfoBox('Ultima actualizacion', dossierDateTime(account?.actualizadoEn))}
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="cuenta">
+              <section class="member-section">
+                <div class="member-section-title">&#128241; Cuenta digital SAVET</div>
+                <div class="member-info-grid">
+                  ${dossierInfoBox('Estado', accountLabel)}
+                  ${dossierInfoBox('Rol', account?.rol)}
+                  ${dossierInfoBox('Origen del registro', account?.origenRegistro)}
+                  ${dossierInfoBox('Ultimo acceso', dossierDateTime(account?.ultimoAcceso))}
+                  ${dossierInfoBox('Cuenta creada', dossierDateTime(account?.creadoEn))}
+                  ${dossierInfoBox('Ultima actualizacion', dossierDateTime(account?.actualizadoEn))}
+                </div>
+              </section>
             </div>
-          </section>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128202; Resumen de actividad SAVET</div>
-            <div class="member-summary-grid">
-              ${dossierSummaryBox(data.resumen?.solicitudes, 'Solicitudes')}
-              ${dossierSummaryBox(data.resumen?.emergencias, 'Emergencias')}
-              ${dossierSummaryBox(data.resumen?.telemedicina, 'Telemedicina')}
-              ${dossierSummaryBox(data.resumen?.registros, 'Registros')}
-              ${dossierSummaryBox(data.resumen?.servicios, 'Servicios')}
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="actividad">
+              <section class="member-section">
+                <div class="member-section-title">&#128202; Resumen de actividad SAVET</div>
+                <div class="member-summary-grid">
+                  ${dossierSummaryBox(data.resumen?.solicitudes, 'Solicitudes')}
+                  ${dossierSummaryBox(data.resumen?.emergencias, 'Emergencias')}
+                  ${dossierSummaryBox(data.resumen?.telemedicina, 'Telemedicina')}
+                  ${dossierSummaryBox(data.resumen?.registros, 'Registros')}
+                  ${dossierSummaryBox(data.resumen?.servicios, 'Servicios')}
+                </div>
+              </section>
+
+              <section class="member-section">
+                <div class="member-section-title">&#128338; Historial relacionado</div>
+                ${renderDossierActivity(data.actividad || {})}
+              </section>
             </div>
-          </section>
-
-          <section class="member-section">
-            <div class="member-section-title">&#128338; Historial relacionado</div>
-            ${renderDossierActivity(data.actividad || {})}
-          </section>
+          </div>
         </div>`;
+      switchDossierTab('member-dossier-tabs', activeMemberDossierTab);
+    }
+
+    function switchDossierTab(containerId, tabName, trigger) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      if (containerId === 'member-dossier-tabs') activeMemberDossierTab = tabName;
+      if (containerId === 'medical-dossier-tabs') activeMedicalDossierTab = tabName;
+      container.querySelectorAll('.dossier-tab').forEach(tab => {
+        const isActive = tab.dataset.tab === tabName;
+        tab.classList.toggle('active', isActive);
+        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      container.querySelectorAll('.dossier-tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.dataset.panel === tabName);
+      });
+      if (trigger) trigger.focus();
     }
 
     function dossierInfoBox(label, value) {
@@ -3965,6 +4064,7 @@
 
     function openMedicalRecord(encodedCedula) {
       currentMedicalCedula = decodeURIComponent(String(encodedCedula));
+      activeMedicalDossierTab = 'resumen';
       loadMedicalRecord(currentMedicalCedula);
     }
 
@@ -3992,6 +4092,7 @@
       const record = data.expediente;
       const consultations = data.consultas || [];
       const canManage = canManageMedicalRecords();
+      const latestConsultation = consultations[0];
       const accountLabel = !data.tieneCuentaDigital
         ? 'Sin cuenta digital'
         : (data.cuentaActiva ? 'Cuenta SAVET activa' : 'Cuenta SAVET desactivada');
@@ -4011,44 +4112,84 @@
             </div>
           </div>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128100; Datos del paciente</div>
-            <div class="member-info-grid">
-              ${dossierInfoBox('Cedula', patient.cedula)}
-              ${dossierInfoBox('No. afiliado', patient.noAfiliado)}
-              ${dossierInfoBox('Fecha de nacimiento', dossierDate(patient.fechaNacimiento))}
-              ${dossierInfoBox('Telefono principal', patient.telefono)}
-              ${dossierInfoBox('Telefono alterno', patient.telefono2)}
-              ${dossierInfoBox('Correo', patient.email)}
-              ${dossierInfoBox('Direccion', patient.direccion)}
-              ${dossierInfoBox('Rango', patient.rango)}
-              ${dossierInfoBox('Institucion', patient.institucionOrigen)}
+          <div id="medical-dossier-tabs">
+            <div class="dossier-tabs" role="tablist" aria-label="Secciones del expediente medico">
+              <button class="dossier-tab active" role="tab" aria-selected="true" data-tab="resumen" onclick="switchDossierTab('medical-dossier-tabs','resumen',this)">&#128203; Resumen</button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="perfil" onclick="switchDossierTab('medical-dossier-tabs','perfil',this)">&#128100; Perfil</button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="clinica" onclick="switchDossierTab('medical-dossier-tabs','clinica',this)">&#129658; Ficha cl&iacute;nica</button>
+              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="consultas" onclick="switchDossierTab('medical-dossier-tabs','consultas',this)">&#128338; Consultas <span class="dossier-tab-count">${consultations.length}</span></button>
             </div>
-          </section>
 
-          <section class="member-section">
-            <div class="member-section-title">&#129658; Resumen clinico</div>
-            ${record ? `
-              <div class="member-info-grid">
-                ${dossierInfoBox('Tipo de sangre', record.tipoSangre)}
-                ${dossierInfoBox('Alergias', record.alergias)}
-                ${dossierInfoBox('Condiciones cronicas', record.condicionesCronicas)}
-                ${dossierInfoBox('Medicamentos actuales', record.medicamentosActuales)}
-                ${dossierInfoBox('Antecedentes', record.antecedentes)}
-                ${dossierInfoBox('Contacto de emergencia', record.contactoEmergencia)}
-                ${dossierInfoBox('Telefono de emergencia', record.telefonoEmergencia)}
-                ${dossierInfoBox('Observaciones generales', record.observaciones)}
-                ${dossierInfoBox('Ultima actualizacion', dossierDateTime(record.actualizadoEn))}
-                ${dossierInfoBox('Actualizado por', record.actualizadoPor)}
-              </div>
-            ` : '<div class="clinical-note">Este paciente aun no tiene una ficha clinica. Puede crearla ahora o registrar directamente la primera consulta.</div>'}
-          </section>
+            <div class="dossier-tab-panel active" role="tabpanel" data-panel="resumen">
+              <section class="member-section">
+                <div class="member-section-title">&#128203; Vista r&aacute;pida para atenci&oacute;n</div>
+                <div class="member-summary-grid">
+                  ${dossierSummaryBox(consultations.length, 'Consultas registradas')}
+                  ${dossierSummaryBox(record?.tipoSangre || '-', 'Tipo de sangre')}
+                  ${dossierSummaryBox(dossierDate(latestConsultation?.fechaConsulta) || '-', 'Ultima consulta')}
+                  ${dossierSummaryBox(dossierDate(latestConsultation?.fechaSeguimiento) || '-', 'Proximo seguimiento')}
+                </div>
+              </section>
+              <section class="member-section">
+                <div class="member-section-title">&#9888; Informaci&oacute;n cl&iacute;nica prioritaria</div>
+                ${record ? `
+                  <div class="member-info-grid">
+                    ${dossierInfoBox('Alergias', record.alergias)}
+                    ${dossierInfoBox('Condiciones cronicas', record.condicionesCronicas)}
+                    ${dossierInfoBox('Medicamentos actuales', record.medicamentosActuales)}
+                    ${dossierInfoBox('Contacto de emergencia', record.contactoEmergencia)}
+                    ${dossierInfoBox('Telefono de emergencia', record.telefonoEmergencia)}
+                  </div>
+                ` : '<div class="clinical-note">Este paciente aun no tiene una ficha clinica. Puede crearla ahora o registrar directamente la primera consulta.</div>'}
+              </section>
+            </div>
 
-          <section class="member-section">
-            <div class="member-section-title">&#128338; Historial de atenciones (${consultations.length})</div>
-            ${renderMedicalConsultations(consultations)}
-          </section>
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="perfil">
+              <section class="member-section">
+                <div class="member-section-title">&#128100; Datos del paciente</div>
+                <div class="member-info-grid">
+                  ${dossierInfoBox('Cedula', patient.cedula)}
+                  ${dossierInfoBox('No. afiliado', patient.noAfiliado)}
+                  ${dossierInfoBox('Fecha de nacimiento', dossierDate(patient.fechaNacimiento))}
+                  ${dossierInfoBox('Telefono principal', patient.telefono)}
+                  ${dossierInfoBox('Telefono alterno', patient.telefono2)}
+                  ${dossierInfoBox('Correo', patient.email)}
+                  ${dossierInfoBox('Direccion', patient.direccion)}
+                  ${dossierInfoBox('Rango', patient.rango)}
+                  ${dossierInfoBox('Institucion', patient.institucionOrigen)}
+                </div>
+              </section>
+            </div>
+
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="clinica">
+              <section class="member-section">
+                <div class="member-section-title">&#129658; Ficha cl&iacute;nica completa</div>
+                ${record ? `
+                  <div class="member-info-grid">
+                    ${dossierInfoBox('Tipo de sangre', record.tipoSangre)}
+                    ${dossierInfoBox('Alergias', record.alergias)}
+                    ${dossierInfoBox('Condiciones cronicas', record.condicionesCronicas)}
+                    ${dossierInfoBox('Medicamentos actuales', record.medicamentosActuales)}
+                    ${dossierInfoBox('Antecedentes', record.antecedentes)}
+                    ${dossierInfoBox('Contacto de emergencia', record.contactoEmergencia)}
+                    ${dossierInfoBox('Telefono de emergencia', record.telefonoEmergencia)}
+                    ${dossierInfoBox('Observaciones generales', record.observaciones)}
+                    ${dossierInfoBox('Ultima actualizacion', dossierDateTime(record.actualizadoEn))}
+                    ${dossierInfoBox('Actualizado por', record.actualizadoPor)}
+                  </div>
+                ` : '<div class="clinical-note">Este paciente aun no tiene una ficha clinica. Puede crearla ahora o registrar directamente la primera consulta.</div>'}
+              </section>
+            </div>
+
+            <div class="dossier-tab-panel" role="tabpanel" data-panel="consultas">
+              <section class="member-section">
+                <div class="member-section-title">&#128338; Historial de atenciones (${consultations.length})</div>
+                ${renderMedicalConsultations(consultations)}
+              </section>
+            </div>
+          </div>
         </div>`;
+      switchDossierTab('medical-dossier-tabs', activeMedicalDossierTab);
     }
 
     function renderMedicalConsultations(consultations) {
