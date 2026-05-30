@@ -8,6 +8,8 @@ require('../models/AdminAuditLog');
 require('../models/AppServiceSubscription');
 require('../models/Request');
 require('../models/RequestHistory');
+require('../models/MedicalRecord');
+require('../models/MedicalEncounter');
 const { strip, format } = require('./cedula');
 
 const IS_DEV = process.env.DEV_MODE === 'true';

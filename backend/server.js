@@ -14,6 +14,8 @@ const AdminUser = require('./src/models/AdminUser');
 require('./src/models/AdminAuditLog');
 require('./src/models/AppServiceSubscription');
 require('./src/models/AppVerificationCode');
+require('./src/models/MedicalRecord');
+require('./src/models/MedicalEncounter');
 const { PERMISOS } = require('./src/utils/permisos');
 const { authRouter, requestRouter, categoryRouter, userRouter } = require('./src/routes/index');
 const chatRouter = require('./src/routes/chat.routes');
@@ -21,6 +23,7 @@ const { emergenciasRouter, telemedicinaRouter } = require('./src/routes/nuevas.r
 const adminRouter    = require('./src/routes/admin.routes');
 const registroRouter = require('./src/routes/registro.routes');
 const serviceStatusRouter = require('./src/routes/service-status.routes');
+const medicalRouter = require('./src/routes/medical.routes');
 const errorMiddleware = require('./src/middleware/error.middleware');
 const { ensureAppSchema } = require('./src/utils/ensureAppSchema');
 
@@ -69,6 +72,7 @@ io.on('connection', (socket) => {
   socket.join(`admin:${admin.id}`);
   if (admin?.tienePermiso(PERMISOS.VER_EMERGENCIAS)) socket.join('emergencias');
   if (admin?.tienePermiso(PERMISOS.VER_TELEMEDICINA)) socket.join('telemedicina');
+  if (admin?.tienePermiso(PERMISOS.VER_EXPEDIENTES_MEDICOS)) socket.join('expedientes_medicos');
   if (admin?.tienePermiso(PERMISOS.VER_SOLICITUDES)) socket.join('solicitudes');
   if (admin?.tienePermiso(PERMISOS.VER_REGISTROS)) socket.join('registros');
   if (
@@ -159,6 +163,7 @@ app.use('/api/telemedicina', telemedicinaRouter);
 app.use('/api/service-status', serviceStatusRouter);
 
 // ── Rutas panel administrativo (HVP) ─────────────────────────────
+app.use('/api/admin/medical', medicalRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/registro', registroRouter);
 

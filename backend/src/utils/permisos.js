@@ -25,6 +25,8 @@ const PERMISOS = {
   // Telemedicina
   VER_TELEMEDICINA:      'ver_telemedicina',
   GESTIONAR_TELEMEDICINA:'gestionar_telemedicina',
+  VER_EXPEDIENTES_MEDICOS: 'ver_expedientes_medicos',
+  GESTIONAR_EXPEDIENTES_MEDICOS: 'gestionar_expedientes_medicos',
 
   // Miembros
   VER_MIEMBROS:          'ver_miembros',
@@ -54,6 +56,8 @@ const ROLES = {
       PERMISOS.RESOLVER_EMERGENCIAS,
       PERMISOS.VER_TELEMEDICINA,
       PERMISOS.GESTIONAR_TELEMEDICINA,
+      PERMISOS.VER_EXPEDIENTES_MEDICOS,
+      PERMISOS.GESTIONAR_EXPEDIENTES_MEDICOS,
       PERMISOS.VER_MIEMBROS,
     ],
     departamento: 'Médico y Salud',

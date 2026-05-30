@@ -21,6 +21,8 @@ require('../models/Request');
 require('../models/RequestHistory');
 require('../models/Emergencia');
 require('../models/Telemedicina');
+require('../models/MedicalRecord');
+require('../models/MedicalEncounter');
 
 async function syncTables() {
   await connectDB();

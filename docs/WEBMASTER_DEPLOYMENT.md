@@ -56,6 +56,13 @@ npm run sync
 npm run seed
 ```
 
+`npm run sync` tambien crea o verifica las tablas clinicas propias de SAVET:
+
+- `App_MedicalRecords`
+- `App_MedicalEncounters`
+
+Estas tablas viven en `dbSavetHermandad`. No modifican la base oficial de miembros.
+
 ## 4. Probar manualmente
 
 ```powershell
