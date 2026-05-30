@@ -224,7 +224,7 @@ router.get('/records/:cedula',
 );
 
 router.post('/records/:cedula',
-  requirePermiso(PERMISOS.GESTIONAR_EXPEDIENTES_MEDICOS),
+  requirePermiso(PERMISOS.EDITAR_EXPEDIENTES_MEDICOS),
   recordValidation,
   async (req, res, next) => {
     try {
@@ -264,7 +264,7 @@ router.post('/records/:cedula',
 );
 
 router.put('/records/:cedula',
-  requirePermiso(PERMISOS.GESTIONAR_EXPEDIENTES_MEDICOS),
+  requirePermiso(PERMISOS.EDITAR_EXPEDIENTES_MEDICOS),
   recordValidation,
   async (req, res, next) => {
     try {
@@ -297,7 +297,7 @@ router.put('/records/:cedula',
 );
 
 router.post('/records/:cedula/consultations',
-  requirePermiso(PERMISOS.GESTIONAR_EXPEDIENTES_MEDICOS),
+  requirePermiso(PERMISOS.REGISTRAR_CONSULTAS_MEDICAS),
   encounterValidation,
   async (req, res, next) => {
     try {

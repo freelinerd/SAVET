@@ -7,10 +7,13 @@ const reqService     = require('../services/request.service');
 const memberService  = require('../services/member.service');
 const Category       = require('../models/Category');
 const AppAuth        = require('../models/AppAuth');
-const { protect, requireRole } = require('../middleware/auth.middleware');
+const { protect } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const { strip, format, isValid } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
+
+const legacyMobileAdminDisabled = (_req, res) =>
+  R.forbidden(res, 'Gestion administrativa disponible solo en el panel HVP');
 
 // ================================================================
 // AUTH
@@ -54,12 +57,12 @@ requestRouter.use(protect);
 
 requestRouter.get('/', async (req, res, next) => {
   try {
-    const list = await reqService.getRequests(req.user, req.query);
+    const list = await reqService.getRequests({ ...req.user, rol: 'member' }, req.query);
     return R.ok(res, { requests: list, total: list.length });
   } catch (err) { next(err); }
 });
 
-requestRouter.get('/stats', requireRole('admin', 'superadmin'), async (req, res, next) => {
+requestRouter.get('/stats', legacyMobileAdminDisabled, async (req, res, next) => {
   try {
     return R.ok(res, await reqService.getStats());
   } catch (err) { next(err); }
@@ -69,7 +72,7 @@ requestRouter.get('/:id', async (req, res, next) => {
   try {
     const s = await reqService.getRequestById(req.params.id);
     // Miembro solo puede ver sus propias solicitudes
-    if (req.user.rol === 'member' && s.cedulaUsuario !== req.user.cedula) {
+    if (s.cedulaUsuario !== req.user.cedula) {
       return R.forbidden(res);
     }
     return R.ok(res, { solicitud: s });
@@ -96,15 +99,16 @@ requestRouter.post('/',
 
       const s = await reqService.createRequest(req.user.cedula, req.body);
       const nombre = s.miembro ? `${s.miembro.nombre} ${s.miembro.apellido}` : req.user.cedula;
+      const departamento = s.departamento || s.categoria?.departamento || 'General';
       emitAreaUpdate(req, 'solicitudes', 'solicitud_creada', {
         id: s.id,
         nombre,
-        departamento: s.departamento || s.categoria?.departamento || 'General',
+        departamento,
       }, {
         tipo: 'info',
         titulo: 'Nueva solicitud',
-        mensaje: `${nombre} envio una solicitud para ${s.departamento || s.categoria?.departamento || 'General'}`,
-      });
+        mensaje: `${nombre} envio una solicitud para ${departamento}`,
+      }, [`solicitudes:${departamento}`]);
       return R.created(res, { solicitud: s }, 'Solicitud enviada exitosamente');
     } catch (err) {
       if (err.statusCode) return R.fail(res, err.message, err.statusCode);
@@ -114,7 +118,7 @@ requestRouter.post('/',
 );
 
 requestRouter.put('/:id/status',
-  requireRole('admin', 'superadmin'),
+  legacyMobileAdminDisabled,
   [body('estado').isIn(['pendiente', 'en_proceso', 'completado', 'rechazado']).withMessage('Estado inválido')],
   async (req, res, next) => {
     try {
@@ -159,7 +163,7 @@ userRouter.get('/profile', async (req, res, next) => {
 });
 
 // Solo admins a partir de aquí
-userRouter.use(requireRole('admin', 'superadmin'));
+userRouter.use(legacyMobileAdminDisabled);
 
 // Listar todos los accesos registrados
 userRouter.get('/', async (req, res, next) => {
@@ -215,7 +219,8 @@ userRouter.post('/', async (req, res, next) => {
     const yaExiste = await AppAuth.findOne({ where: { cedula: strip(cedula) } });
     if (yaExiste) return R.badRequest(res, 'Esta cédula ya tiene acceso registrado');
 
-    const auth = await AppAuth.create({ cedula, pinHash: pin, rol: rol || 'member' });
+    if (rol && rol !== 'member') return R.badRequest(res, 'Rol de app invalido');
+    const auth = await AppAuth.create({ cedula, pinHash: pin, rol: 'member' });
     const miembro = await memberService.findMemberByCedula(cedula);
 
     return R.created(res, {

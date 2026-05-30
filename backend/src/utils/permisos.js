@@ -26,18 +26,33 @@ const PERMISOS = {
   VER_TELEMEDICINA:      'ver_telemedicina',
   GESTIONAR_TELEMEDICINA:'gestionar_telemedicina',
   VER_EXPEDIENTES_MEDICOS: 'ver_expedientes_medicos',
-  GESTIONAR_EXPEDIENTES_MEDICOS: 'gestionar_expedientes_medicos',
+  EDITAR_EXPEDIENTES_MEDICOS: 'editar_expedientes_medicos',
+  REGISTRAR_CONSULTAS_MEDICAS: 'registrar_consultas_medicas',
 
   // Miembros
   VER_MIEMBROS:          'ver_miembros',
+  VER_SERVICIOS_MIEMBROS:'ver_servicios_miembros',
+  VER_DATOS_FINANCIEROS_MIEMBROS: 'ver_datos_financieros_miembros',
   GESTIONAR_ACCESOS:     'gestionar_accesos',
   EDITAR_MIEMBROS:       'editar_miembros',
 
   // Sistema (solo superadmin)
+  VER_ADMINS:            'ver_admins',
   GESTIONAR_ADMINS:      'gestionar_admins',
+  GESTIONAR_PERMISOS:    'gestionar_permisos',
   GESTIONAR_CATEGORIAS:  'gestionar_categorias',
   VER_LOGS:              'ver_logs',
 };
+
+const LEGACY_PERMISSION_EXPANSIONS = {
+  gestionar_expedientes_medicos: [
+    PERMISOS.EDITAR_EXPEDIENTES_MEDICOS,
+    PERMISOS.REGISTRAR_CONSULTAS_MEDICAS,
+  ],
+};
+
+const expandLegacyPermissions = (permisos = []) =>
+  permisos.flatMap(permiso => LEGACY_PERMISSION_EXPANSIONS[permiso] || permiso);
 
 // ── Roles predefinidos con sus permisos base ──────────────────────
 const ROLES = {
@@ -57,7 +72,8 @@ const ROLES = {
       PERMISOS.VER_TELEMEDICINA,
       PERMISOS.GESTIONAR_TELEMEDICINA,
       PERMISOS.VER_EXPEDIENTES_MEDICOS,
-      PERMISOS.GESTIONAR_EXPEDIENTES_MEDICOS,
+      PERMISOS.EDITAR_EXPEDIENTES_MEDICOS,
+      PERMISOS.REGISTRAR_CONSULTAS_MEDICAS,
       PERMISOS.VER_MIEMBROS,
     ],
     departamento: 'Médico y Salud',
@@ -81,6 +97,7 @@ const ROLES = {
       PERMISOS.VER_REGISTROS,
       PERMISOS.APROBAR_REGISTROS,
       PERMISOS.VER_MIEMBROS,
+      PERMISOS.VER_SERVICIOS_MIEMBROS,
       PERMISOS.GESTIONAR_ACCESOS,
     ],
     departamento: 'Administrativo',
@@ -92,6 +109,8 @@ const ROLES = {
       PERMISOS.VER_SOLICITUDES,
       PERMISOS.GESTIONAR_SOLICITUDES,
       PERMISOS.VER_MIEMBROS,
+      PERMISOS.VER_SERVICIOS_MIEMBROS,
+      PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS,
     ],
     departamento: 'Beneficios y Pagos',
   },
@@ -119,8 +138,8 @@ const ROLES = {
  */
 const calcularPermisos = (rol, permisosAgregados = [], permisosRemovidos = []) => {
   const base = ROLES[rol]?.permisos || [];
-  const set  = new Set([...base, ...permisosAgregados]);
-  permisosRemovidos.forEach(p => set.delete(p));
+  const set  = new Set([...base, ...expandLegacyPermissions(permisosAgregados)]);
+  expandLegacyPermissions(permisosRemovidos).forEach(p => set.delete(p));
   return [...set];
 };
 

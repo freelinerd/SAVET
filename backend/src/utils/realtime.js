@@ -1,6 +1,8 @@
-const emitAreaUpdate = (req, room, event, payload = {}, notification = null) => {
+const emitAreaUpdate = (req, room, event, payload = {}, notification = null, extraRooms = []) => {
   if (!req.io) return;
 
+  const rooms = [...new Set([room, ...extraRooms].filter(Boolean))];
+  const audience = rooms.reduce((target, targetRoom) => target.to(targetRoom), req.io);
   const data = {
     area: room,
     event,
@@ -8,11 +10,11 @@ const emitAreaUpdate = (req, room, event, payload = {}, notification = null) => 
     ...payload,
   };
 
-  req.io.to(room).emit(event, data);
-  req.io.to(room).emit('area_actualizada', data);
+  audience.emit(event, data);
+  audience.emit('area_actualizada', data);
 
   if (notification) {
-    req.io.to(room).emit('notificacion', {
+    audience.emit('notificacion', {
       area: room,
       event,
       timestamp: data.timestamp,

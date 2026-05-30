@@ -73,7 +73,13 @@ io.on('connection', (socket) => {
   if (admin?.tienePermiso(PERMISOS.VER_EMERGENCIAS)) socket.join('emergencias');
   if (admin?.tienePermiso(PERMISOS.VER_TELEMEDICINA)) socket.join('telemedicina');
   if (admin?.tienePermiso(PERMISOS.VER_EXPEDIENTES_MEDICOS)) socket.join('expedientes_medicos');
-  if (admin?.tienePermiso(PERMISOS.VER_SOLICITUDES)) socket.join('solicitudes');
+  if (admin?.tienePermiso(PERMISOS.VER_SOLICITUDES)) {
+    socket.join(
+      admin.rol !== 'superadmin' && admin.departamento
+        ? `solicitudes:${admin.departamento}`
+        : 'solicitudes'
+    );
+  }
   if (admin?.tienePermiso(PERMISOS.VER_REGISTROS)) socket.join('registros');
   if (
     admin?.tienePermiso(PERMISOS.VER_MIEMBROS) ||
@@ -81,7 +87,11 @@ io.on('connection', (socket) => {
     admin?.tienePermiso(PERMISOS.EDITAR_MIEMBROS)
   ) socket.join('usuarios_app');
   if (admin?.tienePermiso(PERMISOS.GESTIONAR_CATEGORIAS)) socket.join('categorias');
-  if (admin?.tienePermiso(PERMISOS.GESTIONAR_ADMINS)) socket.join('admins');
+  if (
+    admin?.tienePermiso(PERMISOS.VER_ADMINS) ||
+    admin?.tienePermiso(PERMISOS.GESTIONAR_ADMINS) ||
+    admin?.tienePermiso(PERMISOS.GESTIONAR_PERMISOS)
+  ) socket.join('admins');
 
   console.log('[realtime] Administrador conectado al panel:', socket.id);
   socket.on('disconnect', () => {

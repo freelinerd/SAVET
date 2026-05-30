@@ -21,7 +21,9 @@ const router = express.Router();
 
 const generateTemporaryPin = () => String(crypto.randomInt(1000, 10000));
 
-const allowedAppRoles = new Set(['member', 'admin', 'superadmin']);
+const allowedAppRoles = new Set(['member']);
+const allowedAdminRoles = new Set(Object.keys(ROLES));
+const allowedPermissions = new Set(Object.values(PERMISOS));
 
 const appAuthProfileFields = [
   'nombre',
@@ -43,6 +45,25 @@ const cleanText = (value) => {
   const text = String(value).trim();
   return text || null;
 };
+
+const cleanPermissionList = (values = []) => {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.filter(value => allowedPermissions.has(value)))];
+};
+
+const canManageAdminTarget = (req, admin) =>
+  req.admin.rol === 'superadmin' ||
+  (
+    admin.rol !== 'superadmin' &&
+    (admin.departamento || null) === (req.adminData.departamento || null)
+  );
+
+const canDelegateAdminScope = (req, rol, departamento) =>
+  req.admin.rol === 'superadmin' ||
+  (
+    rol === req.adminData.rol &&
+    (departamento || null) === (req.adminData.departamento || null)
+  );
 
 const publicMemberProfile = (member) => ({
   id: member.id,
@@ -154,7 +175,9 @@ router.get('/auth/me', protectAdmin, async (req, res) => {
 // ================================================================
 // SISTEMA — roles y permisos disponibles
 // ================================================================
-router.get('/sistema/roles', (_, res) => {
+router.get('/sistema/roles',
+  requireAnyPermiso(PERMISOS.GESTIONAR_ADMINS, PERMISOS.GESTIONAR_PERMISOS),
+  (_, res) => {
   return R.ok(res, {
     roles: Object.entries(ROLES).map(([key, val]) => ({
       key,
@@ -164,9 +187,13 @@ router.get('/sistema/roles', (_, res) => {
       departamento: val.departamento || null,
     })),
   });
-});
+  }
+);
 
-router.get('/sistema/permisos', (_, res) => {
+router.get('/sistema/permisos',
+  requireAdminRole('superadmin'),
+  requirePermiso(PERMISOS.GESTIONAR_PERMISOS),
+  (_, res) => {
   return R.ok(res, { permisos: Object.entries(PERMISOS).map(([key, val]) => ({
     key, valor: val,
     label: val.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
@@ -212,7 +239,7 @@ router.get('/logs',
 // ================================================================
 // GESTIÓN DE ADMINS — /api/admin/users/
 // ================================================================
-router.get('/users', requirePermiso(PERMISOS.GESTIONAR_ADMINS), async (req, res, next) => {
+router.get('/users', requireAnyPermiso(PERMISOS.VER_ADMINS, PERMISOS.GESTIONAR_ADMINS, PERMISOS.GESTIONAR_PERMISOS), async (req, res, next) => {
   try {
     const admins = await AdminUser.findAll({ order: [['codigo_hvp', 'ASC']] });
     return R.ok(res, { admins: admins.map(a => a.toPublic()), total: admins.length });
@@ -259,6 +286,10 @@ router.post('/users',
       if (existe) return R.badRequest(res, `El codigo ${codigoHVP} ya esta en uso`);
 
       const rolInfo = ROLES[req.body.rol];
+      const departamento = req.body.departamento || rolInfo.departamento || null;
+      if (!canDelegateAdminScope(req, req.body.rol, departamento)) {
+        return R.forbidden(res, 'Solo un superadmin puede crear administradores de otro rol o departamento');
+      }
 
       const admin = await AdminUser.create({
         codigoHVP,
@@ -267,11 +298,11 @@ router.post('/users',
         email:               req.body.email     || null,
         telefono:            req.body.telefono  || null,
         rol:                 req.body.rol,
-        departamento:        req.body.departamento || rolInfo.departamento || null,
+        departamento,
         passwordHash:        passwordTemporal,
         debecambiarPassword: true,   // siempre temporal al crear
-        permisosAgregados:   req.body.permisosAgregados || [],
-        permisosRemovidos:   req.body.permisosRemovidos || [],
+        permisosAgregados:   [],
+        permisosRemovidos:   [],
       });
 
       emitAreaUpdate(req, 'admins', 'admin_creado', {
@@ -305,6 +336,21 @@ router.put('/users/:id',
     try {
       const admin = await AdminUser.findByPk(req.params.id);
       if (!admin) return R.notFound(res, 'Administrador no encontrado');
+      if (!canManageAdminTarget(req, admin)) {
+        return R.forbidden(res, 'Solo un superadmin puede editar cuentas de otro alcance');
+      }
+      if (req.body.rol && !allowedAdminRoles.has(req.body.rol)) {
+        return R.badRequest(res, 'Rol invalido');
+      }
+      if (req.body.rol === 'superadmin' && req.admin.rol !== 'superadmin') {
+        return R.forbidden(res, 'Solo un superadmin puede asignar ese rol');
+      }
+      if (
+        req.admin.rol !== 'superadmin' &&
+        (req.body.rol !== undefined || req.body.departamento !== undefined)
+      ) {
+        return R.forbidden(res, 'Solo un superadmin puede cambiar roles o departamentos');
+      }
 
       const allowed = ['nombre', 'apellido', 'email', 'telefono', 'departamento', 'rol'];
       const updates = {};
@@ -335,15 +381,18 @@ router.put('/users/:id',
 
 // Editar permisos individuales de un admin
 router.put('/users/:id/permisos',
-  requirePermiso(PERMISOS.GESTIONAR_ADMINS),
+  requireAdminRole('superadmin'),
+  requirePermiso(PERMISOS.GESTIONAR_PERMISOS),
   async (req, res, next) => {
     try {
       const admin = await AdminUser.findByPk(req.params.id);
       if (!admin) return R.notFound(res, 'Administrador no encontrado');
+      const permisosAgregados = cleanPermissionList(req.body.permisosAgregados);
+      const permisosRemovidos = cleanPermissionList(req.body.permisosRemovidos);
 
       await admin.update({
-        permisosAgregados: req.body.permisosAgregados || [],
-        permisosRemovidos: req.body.permisosRemovidos || [],
+        permisosAgregados,
+        permisosRemovidos,
       });
 
       emitAreaUpdate(req, 'admins', 'admin_permisos_actualizados', {
@@ -361,8 +410,8 @@ router.put('/users/:id/permisos',
         entidadId: admin.id,
         descripcion: `Actualizo permisos de ${admin.codigoHVP}`,
         metadata: {
-          permisosAgregados: req.body.permisosAgregados || [],
-          permisosRemovidos: req.body.permisosRemovidos || [],
+          permisosAgregados,
+          permisosRemovidos,
         },
       });
 
@@ -382,6 +431,9 @@ router.patch('/users/:id/toggle',
       const admin = await AdminUser.findByPk(req.params.id);
       if (!admin) return R.notFound(res, 'Administrador no encontrado');
       if (admin.id === req.admin.id) return R.badRequest(res, 'No puede desactivar su propia cuenta');
+      if (!canManageAdminTarget(req, admin)) {
+        return R.forbidden(res, 'Solo un superadmin puede cambiar el estado de cuentas de otro alcance');
+      }
 
       admin.activo = !admin.activo;
       await admin.save();
@@ -417,6 +469,9 @@ router.patch('/users/:id/reset-password',
       }
       const admin = await AdminUser.findByPk(req.params.id);
       if (!admin) return R.notFound(res, 'Administrador no encontrado');
+      if (!canManageAdminTarget(req, admin)) {
+        return R.forbidden(res, 'Solo un superadmin puede reiniciar la clave de cuentas de otro alcance');
+      }
 
       admin.passwordHash        = nuevaPassword;
       admin.debecambiarPassword = true; // vuelve a ser temporal
@@ -456,7 +511,10 @@ router.get('/requests/stats', requirePermiso(PERMISOS.VER_SOLICITUDES), async (r
 
 router.get('/requests', requirePermiso(PERMISOS.VER_SOLICITUDES), async (req, res, next) => {
   try {
-    const adminUser = { rol: req.admin.rol, departamento: req.adminData.departamento };
+    const adminUser = {
+      rol: req.admin.rol,
+      departamento: req.admin.rol === 'superadmin' ? null : req.adminData.departamento,
+    };
     const list = await reqService.getRequests(adminUser, req.query);
     return R.ok(res, { requests: list, total: list.length });
   } catch (err) { next(err); }
@@ -469,7 +527,8 @@ router.put('/requests/:id/status',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
-      const s = await reqService.updateStatus(req.params.id, req.admin.codigoHVP, req.body);
+      const depto = req.admin.rol === 'superadmin' ? null : req.adminData.departamento;
+      const s = await reqService.updateStatus(req.params.id, req.admin.codigoHVP, req.body, depto);
       emitAreaUpdate(req, 'solicitudes', 'solicitud_actualizada', {
         id: s.id,
         estado: s.estado,
@@ -479,7 +538,7 @@ router.put('/requests/:id/status',
         tipo: 'info',
         titulo: 'Solicitud actualizada',
         mensaje: `Solicitud #${s.id} marcada como ${s.estado}`,
-      });
+      }, s.departamento ? [`solicitudes:${s.departamento}`] : []);
       await logAdminAction(req, {
         accion: 'solicitud.estado',
         entidad: 'Solicitud',
@@ -498,7 +557,7 @@ router.put('/requests/:id/status',
 // ================================================================
 // CATEGORÍAS
 // ================================================================
-router.get('/categories', async (req, res, next) => {
+router.get('/categories', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (req, res, next) => {
   try {
     const cats = await Category.findAll({ order: [['orden', 'ASC']] });
     return R.ok(res, { categories: cats });
@@ -589,7 +648,8 @@ router.get('/members/search',
     const members = await memberService.searchMembers(q);
     return R.ok(res, { members: members.map(publicMemberProfile), total: members.length });
   } catch (err) { next(err); }
-});
+  }
+);
 
 router.get('/members/:cedula',
   requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
@@ -616,7 +676,15 @@ router.get('/members/:cedula/dossier',
   async (req, res, next) => {
     try {
       if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
-      const dossier = await memberDossier.getMemberDossier(req.params.cedula);
+      const dossier = await memberDossier.getMemberDossier(req.params.cedula, {
+        servicios: req.admin.tienePermiso(PERMISOS.VER_SERVICIOS_MIEMBROS),
+        datosFinancieros: req.admin.tienePermiso(PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS),
+        solicitudes: req.admin.tienePermiso(PERMISOS.VER_SOLICITUDES),
+        solicitudesDepartamento: req.admin.rol === 'superadmin' ? null : req.adminData.departamento,
+        emergencias: req.admin.tienePermiso(PERMISOS.VER_EMERGENCIAS),
+        telemedicina: req.admin.tienePermiso(PERMISOS.VER_TELEMEDICINA),
+        registros: req.admin.tienePermiso(PERMISOS.VER_REGISTROS),
+      });
       await logAdminAction(req, {
         accion: 'miembro.consultar_ficha',
         entidad: 'MiembroHermandad',
@@ -828,7 +896,7 @@ router.patch('/app-users/:cedula/reset-pin',
 // ================================================================
 // DEPARTAMENTOS
 // ================================================================
-router.get('/departamentos', (_, res) => {
+router.get('/departamentos', requirePermiso(PERMISOS.GESTIONAR_ADMINS), (_, res) => {
   const deptos = [
     'Médico y Salud', 'Legal y Asesoría',
     'Administrativo', 'Beneficios y Pagos', 'Soporte General',

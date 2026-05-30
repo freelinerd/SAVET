@@ -57,7 +57,9 @@ const getRequests = async (user, filters = {}) => {
 
     // Filtros adicionales desde query params
     if (filters.estado       && filters.estado !== '')       where.estado = filters.estado;
-    if (filters.departamento && filters.departamento !== '') where.departamento = filters.departamento;
+    if (!user.departamento && filters.departamento && filters.departamento !== '') {
+      where.departamento = filters.departamento;
+    }
     if (filters.cedula)       where.cedulaUsuario = filters.cedula;
   }
 
@@ -106,9 +108,12 @@ const getRequestById = async (id) => {
 /**
  * Cambiar estado — registra en historial con el código HVP del admin.
  */
-const updateStatus = async (id, adminIdentifier, { estado, comentario }) => {
+const updateStatus = async (id, adminIdentifier, { estado, comentario }, adminDepartamento = null) => {
   const solicitud = await Request.findByPk(id);
   if (!solicitud) throw { statusCode: 404, message: 'Solicitud no encontrada' };
+  if (adminDepartamento && solicitud.departamento !== adminDepartamento) {
+    throw { statusCode: 403, message: 'No puede gestionar solicitudes de otro departamento' };
+  }
 
   const estadosValidos = ['pendiente', 'en_proceso', 'completado', 'rechazado'];
   if (!estadosValidos.includes(estado)) {
@@ -137,7 +142,7 @@ const updateStatus = async (id, adminIdentifier, { estado, comentario }) => {
  */
 const getStats = async (adminDepartamento = null) => {
   const whereClause = adminDepartamento
-    ? `WHERE departamento = '${adminDepartamento}'`
+    ? 'WHERE departamento = :departamento'
     : '';
   const solicitudesTable = sequelize.getDialect() === 'mssql'
     ? '[App_Solicitudes]'
@@ -147,11 +152,11 @@ const getStats = async (adminDepartamento = null) => {
     Request.count({ where: adminDepartamento ? { departamento: adminDepartamento } : {} }),
     sequelize.query(
       `SELECT estado, COUNT(*) AS total FROM ${solicitudesTable} ${whereClause} GROUP BY estado`,
-      { type: QueryTypes.SELECT }
+      { replacements: { departamento: adminDepartamento }, type: QueryTypes.SELECT }
     ),
     sequelize.query(
-      `SELECT departamento, COUNT(*) AS total FROM ${solicitudesTable} GROUP BY departamento`,
-      { type: QueryTypes.SELECT }
+      `SELECT departamento, COUNT(*) AS total FROM ${solicitudesTable} ${whereClause} GROUP BY departamento`,
+      { replacements: { departamento: adminDepartamento }, type: QueryTypes.SELECT }
     ),
   ]);
 

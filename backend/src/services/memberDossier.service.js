@@ -16,9 +16,9 @@ const maskAccount = (value) => {
   return `Terminada en ${raw.slice(-4)}`;
 };
 
-const officialProfile = (member) => {
+const officialProfile = (member, canViewFinancialData = false) => {
   if (!member) return null;
-  return {
+  const profile = {
     id: member.id,
     cedula: format(member.cedula),
     noAfiliado: member.noAfiliado || null,
@@ -34,6 +34,10 @@ const officialProfile = (member) => {
     rango: member.rango || null,
     pensionNumero: member.pensionNumero || null,
     codigoPension: member.codigoPension || null,
+  };
+  if (!canViewFinancialData) return profile;
+  return {
+    ...profile,
     cuentaTransferencia: maskAccount(member.cuentaTransferencia),
     sueldo: member.sueldo ?? null,
     ahorroMensual: member.ahorroMensual ?? null,
@@ -124,9 +128,10 @@ const registrationRecord = (row) => ({
   creadaEn: row.created_at,
 });
 
-const getMemberDossier = async (cedula) => {
+const getMemberDossier = async (cedula, visibility = {}) => {
   const cedulaLimpia = strip(cedula);
   const member = await findMemberByCedula(cedulaLimpia);
+  const canView = key => Boolean(visibility[key]);
 
   const [
     auth,
@@ -137,8 +142,13 @@ const getMemberDossier = async (cedula) => {
     servicios,
   ] = await Promise.all([
     AppAuth.findOne({ where: { cedula: cedulaLimpia } }),
-    Request.findAll({
-      where: { cedulaUsuario: cedulaLimpia },
+    canView('solicitudes') ? Request.findAll({
+      where: {
+        cedulaUsuario: cedulaLimpia,
+        ...(visibility.solicitudesDepartamento
+          ? { departamento: visibility.solicitudesDepartamento }
+          : {}),
+      },
       include: [
         { model: Category, as: 'categoria', attributes: ['nombre'] },
         {
@@ -148,20 +158,20 @@ const getMemberDossier = async (cedula) => {
         },
       ],
       order: [['created_at', 'DESC']],
-    }),
-    Emergencia.findAll({
+    }) : Promise.resolve([]),
+    canView('emergencias') ? Emergencia.findAll({
       where: { cedulaUsuario: cedulaLimpia },
       order: [['created_at', 'DESC']],
-    }),
-    Telemedicina.findAll({
+    }) : Promise.resolve([]),
+    canView('telemedicina') ? Telemedicina.findAll({
       where: { cedulaUsuario: cedulaLimpia },
       order: [['created_at', 'DESC']],
-    }),
-    RegistroSolicitud.findAll({
+    }) : Promise.resolve([]),
+    canView('registros') ? RegistroSolicitud.findAll({
       where: { cedula: cedulaLimpia },
       order: [['created_at', 'DESC']],
-    }),
-    member
+    }) : Promise.resolve([]),
+    member && canView('servicios')
       ? serviceStatus.getMyServiceStatus(cedulaLimpia)
       : Promise.resolve({ servicios: [], actualizadoEn: new Date().toISOString() }),
   ]);
@@ -173,7 +183,15 @@ const getMemberDossier = async (cedula) => {
     activoApp: auth?.activo ?? null,
     rolApp: auth?.rol || null,
     consultadoEn: new Date().toISOString(),
-    miembro: officialProfile(member),
+    visibilidad: {
+      servicios: canView('servicios'),
+      datosFinancieros: canView('datosFinancieros'),
+      solicitudes: canView('solicitudes'),
+      emergencias: canView('emergencias'),
+      telemedicina: canView('telemedicina'),
+      registros: canView('registros'),
+    },
+    miembro: officialProfile(member, canView('datosFinancieros')),
     cuentaDigital: digitalAccount(auth),
     servicios: servicios.servicios || [],
     actividad: {

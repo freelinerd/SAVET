@@ -1559,7 +1559,7 @@
               <div class="page-title"><span class="page-title-icon">&#128100;</span> Administradores HVP</div>
               <div class="page-sub">Gestión de usuarios del panel administrativo</div>
             </div>
-            <button class="btn btn-primary" onclick="openNewAdmin()">&#10010; Nuevo admin</button>
+            <button class="btn btn-primary" id="btn-new-admin" onclick="openNewAdmin()">&#10010; Nuevo admin</button>
           </div>
           <div class="table-card">
             <div class="table-toolbar">
@@ -1818,7 +1818,7 @@
         <button class="close-btn" onclick="closeModal('modal-request')">&times;</button>
       </div>
       <div id="modal-req-content"></div>
-      <div style="margin-top:20px">
+      <div id="request-management-controls" style="margin-top:20px">
         <div class="field"><label>Cambiar estado</label>
           <select id="new-status">
             <option value="pendiente">Pendiente</option>
@@ -1833,7 +1833,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeModal('modal-request')">Cancelar</button>
-        <button class="btn btn-primary" onclick="saveStatus()">Guardar cambios</button>
+        <button class="btn btn-primary" id="btn-save-request-status" onclick="saveStatus()">Guardar cambios</button>
       </div>
     </div>
   </div>
@@ -2193,7 +2193,7 @@
         if (area === 'expedientes_medicos' && activePage === 'medical-records' && hasPermission('ver_expedientes_medicos') && currentMedicalCedula) loadMedicalRecord(currentMedicalCedula);
         if (area === 'usuarios_app' && activePage === 'users' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
         if (area === 'categorias' && activePage === 'categories' && hasPermission('gestionar_categorias')) loadCategories();
-        if (area === 'admins' && ['admins', 'permisos'].includes(activePage) && hasPermission('gestionar_admins')) {
+        if (area === 'admins' && ['admins', 'permisos'].includes(activePage) && canViewAdmins()) {
           loadSistema();
           loadAdmins();
         }
@@ -2212,6 +2212,8 @@
         if (!res.ok) return;
         currentUser = res.data.admin;
         applyRoleUI();
+        if (!canAccessPage(activePage)) goTo('dashboard');
+        if (socket?.connected) initRealtime();
         if (currentUser.debecambiarPassword) mostrarCambioPassword();
       } catch { }
     }
@@ -2327,8 +2329,10 @@
 
     function hasPermission(permiso) {
       if (!currentUser) return false;
-      if (currentUser.rol === 'superadmin') return true;
-      return (currentUser.permisosEfectivos || []).includes(permiso);
+      if (Array.isArray(currentUser.permisosEfectivos)) {
+        return currentUser.permisosEfectivos.includes(permiso);
+      }
+      return currentUser.rol === 'superadmin';
     }
 
     function canManageAccess() {
@@ -2337,6 +2341,43 @@
 
     function canEditMembers() {
       return hasPermission('editar_miembros');
+    }
+
+    function canViewAdmins() {
+      return hasPermission('ver_admins') || hasPermission('gestionar_admins') || canManagePermissions();
+    }
+
+    function canManageAdmins() {
+      return hasPermission('gestionar_admins');
+    }
+
+    function canManageAdminRecord(admin) {
+      if (!canManageAdmins()) return false;
+      if (currentUser?.rol === 'superadmin') return true;
+      return admin?.rol !== 'superadmin' &&
+        (admin?.departamento || null) === (currentUser?.departamento || null);
+    }
+
+    function canManagePermissions() {
+      return currentUser?.rol === 'superadmin' && hasPermission('gestionar_permisos');
+    }
+
+    function canAccessPage(page) {
+      const rules = {
+        dashboard: true,
+        requests: hasPermission('ver_solicitudes'),
+        users: hasPermission('ver_miembros') || canManageAccess() || canEditMembers(),
+        'member-lookup': hasPermission('ver_miembros') || canManageAccess() || canEditMembers(),
+        registros: hasPermission('ver_registros'),
+        categories: hasPermission('gestionar_categorias'),
+        admins: canViewAdmins(),
+        permisos: canManagePermissions(),
+        logs: hasPermission('ver_logs'),
+        emergencias: hasPermission('ver_emergencias'),
+        telemedicina: hasPermission('ver_telemedicina'),
+        'medical-records': hasPermission('ver_expedientes_medicos'),
+      };
+      return Boolean(rules[page]);
     }
 
     function applyUsersPermissionsUI() {
@@ -2355,13 +2396,15 @@
       setNavVisible('member-lookup', hasPermission('ver_miembros') || canManageAccess() || canEditMembers());
       setNavVisible('registros', hasPermission('ver_registros'));
       setNavVisible('categories', hasPermission('gestionar_categorias'));
-      setNavVisible('admins', hasPermission('gestionar_admins'));
-      setNavVisible('permisos', hasPermission('gestionar_admins'));
+      setNavVisible('admins', canViewAdmins());
+      setNavVisible('permisos', canManagePermissions());
       setNavVisible('logs', hasPermission('ver_logs'));
       setNavVisible('emergencias', hasPermission('ver_emergencias'));
       setNavVisible('telemedicina', hasPermission('ver_telemedicina'));
       setNavVisible('medical-records', hasPermission('ver_expedientes_medicos'));
       applyUsersPermissionsUI();
+      const newAdminButton = document.getElementById('btn-new-admin');
+      if (newAdminButton) newAdminButton.style.display = canManageAdmins() ? 'inline-flex' : 'none';
     }
 
     function mostrarCambioPassword() {
@@ -2616,8 +2659,11 @@
       if (page === 'users' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
       if (page === 'registros' && hasPermission('ver_registros')) loadRegistros();
       if (page === 'categories' && hasPermission('gestionar_categorias')) loadCategories();
-      if (page === 'admins' && hasPermission('gestionar_admins')) loadAdmins();
-      if (page === 'permisos' && hasPermission('gestionar_admins')) {
+      if (page === 'admins' && canViewAdmins()) {
+        if (canManageAdmins()) loadSistema(false);
+        loadAdmins();
+      }
+      if (page === 'permisos' && canManagePermissions()) {
         loadSistema();
         loadAdmins();
       }
@@ -2627,6 +2673,10 @@
     }
 
     function goTo(page) {
+      if (!canAccessPage(page)) {
+        showToast('No tiene permisos para acceder a esta seccion');
+        page = 'dashboard';
+      }
       if (activePage !== page) resetPageState(activePage);
       activePage = page;
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -2834,6 +2884,9 @@
       currentRequestId = id;
       const r = findRequest(id);
       if (!r) return;
+      const canManage = hasPermission('gestionar_solicitudes');
+      document.getElementById('request-management-controls').style.display = canManage ? 'block' : 'none';
+      document.getElementById('btn-save-request-status').style.display = canManage ? 'inline-flex' : 'none';
 
       document.getElementById('new-status').value = r.estado;
       document.getElementById('admin-comment').value = r.comentarioAdmin || '';
@@ -2868,6 +2921,7 @@
     }
 
     async function saveStatus() {
+      if (!hasPermission('gestionar_solicitudes')) return showToast('No tiene permiso para gestionar solicitudes');
       const estado = document.getElementById('new-status').value;
       const comentario = document.getElementById('admin-comment').value.trim(); // .trim() evita que engañen al sistema con espacios en blanco
 
@@ -3475,6 +3529,8 @@
       const detail = document.getElementById('member-dossier-content');
       const member = data.miembro || {};
       const account = data.cuentaDigital;
+      const visibility = data.visibilidad || {};
+      const canViewActivity = visibility.solicitudes || visibility.emergencias || visibility.telemedicina || visibility.registros;
       const cedula = data.cedula || member.cedula || '';
       const encodedCedula = encodeURIComponent(cedula);
       const accountLabel = !data.tieneAccesoApp
@@ -3509,9 +3565,9 @@
           <div id="member-dossier-tabs">
             <div class="dossier-tabs" role="tablist" aria-label="Secciones de la ficha del miembro">
               <button class="dossier-tab active" role="tab" aria-selected="true" data-tab="perfil" onclick="switchDossierTab('member-dossier-tabs','perfil',this)">&#128100; Perfil</button>
-              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="servicios" onclick="switchDossierTab('member-dossier-tabs','servicios',this)">&#128179; Servicios <span class="dossier-tab-count">${escapeMemberText(data.resumen?.servicios ?? 0)}</span></button>
+              ${visibility.servicios ? `<button class="dossier-tab" role="tab" aria-selected="false" data-tab="servicios" onclick="switchDossierTab('member-dossier-tabs','servicios',this)">&#128179; Servicios <span class="dossier-tab-count">${escapeMemberText(data.resumen?.servicios ?? 0)}</span></button>` : ''}
               <button class="dossier-tab" role="tab" aria-selected="false" data-tab="cuenta" onclick="switchDossierTab('member-dossier-tabs','cuenta',this)">&#128241; Cuenta SAVET</button>
-              <button class="dossier-tab" role="tab" aria-selected="false" data-tab="actividad" onclick="switchDossierTab('member-dossier-tabs','actividad',this)">&#128202; Actividad</button>
+              ${canViewActivity ? '<button class="dossier-tab" role="tab" aria-selected="false" data-tab="actividad" onclick="switchDossierTab(\'member-dossier-tabs\',\'actividad\',this)">&#128202; Actividad</button>' : ''}
             </div>
 
             <div class="dossier-tab-panel active" role="tabpanel" data-panel="perfil">
@@ -3538,12 +3594,18 @@
               </section>
 
               <section class="member-section">
-                <div class="member-section-title">&#128196; Pension y cooperativa</div>
+                <div class="member-section-title">&#128196; Pension</div>
                 <div class="member-info-grid">
                   ${dossierInfoBox('Institucion', member.institucionOrigen)}
                   ${dossierInfoBox('Rango', member.rango)}
                   ${dossierInfoBox('No. pension', member.pensionNumero)}
                   ${dossierInfoBox('Codigo pension', member.codigoPension)}
+                </div>
+              </section>
+
+              ${visibility.datosFinancieros ? `<section class="member-section">
+                <div class="member-section-title">&#128179; Datos financieros autorizados</div>
+                <div class="member-info-grid">
                   ${dossierInfoBox('Cuenta de transferencia', member.cuentaTransferencia)}
                   ${dossierInfoBox('Pension mensual', dossierMoney(member.sueldo))}
                   ${dossierInfoBox('Ahorro mensual', dossierMoney(member.ahorroMensual))}
@@ -3551,15 +3613,15 @@
                   ${dossierInfoBox('Primer descuento', dossierDate(member.fechaPrimerDescuento))}
                   ${dossierInfoBox('Ultimo descuento', dossierDate(member.fechaUltimoDescuento))}
                 </div>
-              </section>
+              </section>` : ''}
             </div>
 
-            <div class="dossier-tab-panel" role="tabpanel" data-panel="servicios">
+            ${visibility.servicios ? `<div class="dossier-tab-panel" role="tabpanel" data-panel="servicios">
               <section class="member-section">
                 <div class="member-section-title">&#128179; Servicios inscritos</div>
                 ${renderDossierServices(data.servicios || [])}
               </section>
-            </div>
+            </div>` : ''}
 
             <div class="dossier-tab-panel" role="tabpanel" data-panel="cuenta">
               <section class="member-section">
@@ -3593,15 +3655,14 @@
               ` : ''}
             </div>
 
-            <div class="dossier-tab-panel" role="tabpanel" data-panel="actividad">
+            ${canViewActivity ? `<div class="dossier-tab-panel" role="tabpanel" data-panel="actividad">
               <section class="member-section">
                 <div class="member-section-title">&#128202; Resumen de actividad SAVET</div>
                 <div class="member-summary-grid">
-                  ${dossierSummaryBox(data.resumen?.solicitudes, 'Solicitudes')}
-                  ${dossierSummaryBox(data.resumen?.emergencias, 'Emergencias')}
-                  ${dossierSummaryBox(data.resumen?.telemedicina, 'Telemedicina')}
-                  ${dossierSummaryBox(data.resumen?.registros, 'Registros')}
-                  ${dossierSummaryBox(data.resumen?.servicios, 'Servicios')}
+                  ${visibility.solicitudes ? dossierSummaryBox(data.resumen?.solicitudes, 'Solicitudes') : ''}
+                  ${visibility.emergencias ? dossierSummaryBox(data.resumen?.emergencias, 'Emergencias') : ''}
+                  ${visibility.telemedicina ? dossierSummaryBox(data.resumen?.telemedicina, 'Telemedicina') : ''}
+                  ${visibility.registros ? dossierSummaryBox(data.resumen?.registros, 'Registros') : ''}
                 </div>
               </section>
 
@@ -3609,7 +3670,7 @@
                 <div class="member-section-title">&#128338; Historial relacionado</div>
                 ${renderDossierActivity(data.actividad || {})}
               </section>
-            </div>
+            </div>` : ''}
           </div>
         </div>`;
       switchDossierTab('member-dossier-tabs', activeMemberDossierTab);
@@ -3762,14 +3823,14 @@
     // ----------------------------------------------------------------
     // CATEGORIES
     // ----------------------------------------------------------------
-    async function loadSistema() {
+    async function loadSistema(includePermissions = canManagePermissions()) {
       try {
-        const [rolesRes, permisosRes] = await Promise.all([
-          apiFetchAdmin('/sistema/roles'),
-          apiFetchAdmin('/sistema/permisos'),
-        ]);
+        const rolesRes = await apiFetchAdmin('/sistema/roles');
         if (rolesRes.ok) todosLosRoles = rolesRes.data.roles || [];
-        if (permisosRes.ok) todosLosPermisos = permisosRes.data.permisos || [];
+        if (includePermissions) {
+          const permisosRes = await apiFetchAdmin('/sistema/permisos');
+          if (permisosRes.ok) todosLosPermisos = permisosRes.data.permisos || [];
+        }
         renderRoleOptions();
       } catch { }
     }
@@ -3785,7 +3846,10 @@
         { key: 'coordinador_beneficios', label: 'Coordinador Beneficios' },
         { key: 'soporte', label: 'Soporte' },
       ];
-      select.innerHTML = roles.map(r => `<option value="${r.key}">${r.label}</option>`).join('');
+      const availableRoles = currentUser?.rol === 'superadmin'
+        ? roles
+        : roles.filter(r => r.key === currentUser?.rol);
+      select.innerHTML = availableRoles.map(r => `<option value="${r.key}">${r.label}</option>`).join('');
     }
 
     async function loadAdmins() {
@@ -3815,9 +3879,10 @@
           <td style="font-size:12px;color:var(--g600)">${fmtDate(a.ultimoAcceso)}</td>
           <td>${pillHTML(a.activo ? 'activo' : 'inactivo')}</td>
           <td>
-            <button class="btn btn-ghost btn-sm" onclick="openEditAdmin(${a.id})">Editar</button>
-            <button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Permisos</button>
-            ${a.codigoHVP !== 'HVP-ADMIN' ? `<button class="btn btn-sm" style="color:${a.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleAdmin(${a.id})">${a.activo ? 'Desactivar' : 'Activar'}</button>` : ''}
+            ${canManageAdminRecord(a) ? `<button class="btn btn-ghost btn-sm" onclick="openEditAdmin(${a.id})">Editar</button>` : ''}
+            ${canManagePermissions() ? `<button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Permisos</button>` : ''}
+            ${canManageAdminRecord(a) && a.codigoHVP !== 'HVP-ADMIN' ? `<button class="btn btn-sm" style="color:${a.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleAdmin(${a.id})">${a.activo ? 'Desactivar' : 'Activar'}</button>` : ''}
+            ${!canManageAdminRecord(a) && !canManagePermissions() ? '<span style="font-size:12px;color:var(--g400)">Solo lectura</span>' : ''}
           </td>
         </tr>
       `).join('');
@@ -3842,16 +3907,24 @@
     }
 
     function openNewAdmin() {
+      if (!canManageAdmins()) return showToast('No tiene permiso para crear administradores');
       renderRoleOptions();
       document.getElementById('admin-modal-title').textContent = 'Nuevo admin HVP';
       document.getElementById('a-id').value = '';
       ['a-codigo', 'a-nombre', 'a-apellido', 'a-telefono', 'a-email', 'a-departamento', 'a-password'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('a-codigo').disabled = false;
+      document.getElementById('a-rol').disabled = currentUser?.rol !== 'superadmin';
+      document.getElementById('a-departamento').disabled = currentUser?.rol !== 'superadmin';
+      if (currentUser?.rol !== 'superadmin') {
+        document.getElementById('a-rol').value = currentUser.rol;
+        document.getElementById('a-departamento').value = currentUser.departamento || '';
+      }
       document.getElementById('a-password-wrap').style.display = 'block';
       document.getElementById('modal-admin').classList.add('open');
     }
 
     async function suggestAdminCode() {
+      if (!canManageAdmins()) return showToast('No tiene permiso para crear administradores');
       const params = new URLSearchParams({
         nombre: document.getElementById('a-nombre').value.trim(),
         apellido: document.getElementById('a-apellido').value.trim(),
@@ -3868,8 +3941,10 @@
     }
 
     function openEditAdmin(id) {
+      if (!canManageAdmins()) return showToast('No tiene permiso para editar administradores');
       const a = allAdmins.find(x => x.id === id);
       if (!a) return;
+      if (!canManageAdminRecord(a)) return showToast('Solo el superadmin puede editar cuentas de otro alcance');
       renderRoleOptions();
       document.getElementById('admin-modal-title').textContent = `Editar ${a.codigoHVP}`;
       document.getElementById('a-id').value = a.id;
@@ -3881,12 +3956,15 @@
       document.getElementById('a-email').value = a.email || '';
       document.getElementById('a-departamento').value = a.departamento || '';
       document.getElementById('a-rol').value = a.rol;
+      document.getElementById('a-rol').disabled = currentUser?.rol !== 'superadmin';
+      document.getElementById('a-departamento').disabled = currentUser?.rol !== 'superadmin';
       document.getElementById('a-password').value = '';
       document.getElementById('a-password-wrap').style.display = 'none';
       document.getElementById('modal-admin').classList.add('open');
     }
 
     async function saveAdmin() {
+      if (!canManageAdmins()) return showToast('No tiene permiso para guardar administradores');
       const id = document.getElementById('a-id').value;
       const data = {
         codigoHVP: document.getElementById('a-codigo').value.trim().toUpperCase() || undefined,
@@ -3894,9 +3972,11 @@
         apellido: document.getElementById('a-apellido').value.trim(),
         telefono: document.getElementById('a-telefono').value.trim(),
         email: document.getElementById('a-email').value.trim(),
-        departamento: document.getElementById('a-departamento').value.trim() || null,
-        rol: document.getElementById('a-rol').value,
       };
+      if (!id || currentUser?.rol === 'superadmin') {
+        data.departamento = document.getElementById('a-departamento').value.trim() || null;
+        data.rol = document.getElementById('a-rol').value;
+      }
       if (!id) data.passwordTemporal = document.getElementById('a-password').value.trim() || undefined;
       try {
         const res = id
@@ -3912,6 +3992,9 @@
     }
 
     async function toggleAdmin(id) {
+      if (!canManageAdmins()) return showToast('No tiene permiso para cambiar administradores');
+      const admin = allAdmins.find(x => x.id === id);
+      if (!canManageAdminRecord(admin)) return showToast('Solo el superadmin puede cambiar cuentas de otro alcance');
       try {
         const res = await apiFetchAdmin(`/users/${id}/toggle`, 'PATCH');
         if (!res.ok) return showToast(res.message || 'No se pudo cambiar el estado');
@@ -3922,6 +4005,7 @@
     }
 
     function abrirEditorPermisos(adminId) {
+      if (!canManagePermissions()) return showToast('Solo el superadmin puede modificar permisos');
       const a = allAdmins.find(x => x.id === adminId);
       if (!a) return;
       let modal = document.getElementById('modal-permisos');
@@ -3964,6 +4048,7 @@
     }
 
     async function guardarPermisos(adminId) {
+      if (!canManagePermissions()) return showToast('Solo el superadmin puede modificar permisos');
       const a = allAdmins.find(x => x.id === adminId);
       if (!a) return;
       const rolBase = (todosLosRoles.find(r => r.key === a.rol) || {}).permisos || [];
@@ -4017,6 +4102,7 @@
     // HELPERS
     // ----------------------------------------------------------------
     async function toggleCategory(id) {
+      if (!hasPermission('gestionar_categorias')) return showToast('No tiene permiso para gestionar categorías');
       try {
         const res = await apiFetchAdmin(`/categories/${id}/toggle`, 'PATCH');
         if (!res.ok) return showToast(res.message || 'No se pudo actualizar la categoria');
@@ -4089,7 +4175,7 @@
     async function restoreSession() {
       if (!token) return;
       if (token === 'DEMO_TOKEN') {
-        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['gestionar_admins', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'gestionar_accesos', 'editar_miembros', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'ver_expedientes_medicos', 'gestionar_expedientes_medicos', 'gestionar_categorias'] };
+        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['ver_admins', 'gestionar_admins', 'gestionar_permisos', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'ver_servicios_miembros', 'ver_datos_financieros_miembros', 'gestionar_accesos', 'editar_miembros', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'ver_expedientes_medicos', 'editar_expedientes_medicos', 'registrar_consultas_medicas', 'gestionar_categorias', 'ver_logs'] };
         enterApp();
         return;
       }
@@ -4139,7 +4225,7 @@
       <td style="font-size:12px;color:var(--g600)">${fmtDate(e.creadaEn)}</td>
       <td>${pillHTML(e.estado)}</td>
       <td>
-        ${e.estado !== 'resuelta' && e.estado !== 'falsa_alarma' ? `
+        ${hasPermission('resolver_emergencias') && e.estado !== 'resuelta' && e.estado !== 'falsa_alarma' ? `
           <select onchange="resolverEmergencia(${e.id}, this.value)"
             style="padding:4px 8px;border:1px solid var(--g200);border-radius:6px;font-size:12px;cursor:pointer">
             <option value="">Actualizar...</option>
@@ -4153,6 +4239,7 @@
     }
 
     async function resolverEmergencia(id, estado) {
+      if (!hasPermission('resolver_emergencias')) return showToast('No tiene permiso para resolver emergencias');
       if (!estado) return;
       const notas = estado === 'resuelta'
         ? prompt('Notas de resolución (opcional):')
@@ -4193,7 +4280,7 @@
       <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.descripcion}">${t.descripcion}</td>
       <td>${pillHTML(t.estado)}</td>
       <td>
-        ${t.estado === 'pendiente' ? `
+        ${hasPermission('gestionar_telemedicina') && t.estado === 'pendiente' ? `
           <button class="btn btn-primary btn-sm" onclick="confirmarConsulta(${t.id})">Confirmar</button>
           <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
         ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado || t.medico_asignado || '-'}</span>`}
@@ -4202,6 +4289,7 @@
     }
 
     async function confirmarConsulta(id) {
+      if (!hasPermission('gestionar_telemedicina')) return showToast('No tiene permiso para gestionar telemedicina');
       const medico = prompt('Médico o especialista asignado:');
       if (!medico) return;
       const hora = prompt('Hora confirmada (ej: 10:30 AM):');
@@ -4219,6 +4307,7 @@
     }
 
     async function cancelarConsulta(id) {
+      if (!hasPermission('gestionar_telemedicina')) return showToast('No tiene permiso para gestionar telemedicina');
       if (!confirm('¿Cancelar esta solicitud?')) return;
       try {
         const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'cancelada' });
@@ -4230,8 +4319,12 @@
     // ================================================================
     // EXPEDIENTES MEDICOS
     // ================================================================
-    function canManageMedicalRecords() {
-      return hasPermission('gestionar_expedientes_medicos');
+    function canEditMedicalRecords() {
+      return hasPermission('editar_expedientes_medicos');
+    }
+
+    function canRegisterMedicalConsultations() {
+      return hasPermission('registrar_consultas_medicas');
     }
 
     function scheduleMedicalPatientSearch() {
@@ -4327,7 +4420,8 @@
       const patient = data.paciente || {};
       const record = data.expediente;
       const consultations = data.consultas || [];
-      const canManage = canManageMedicalRecords();
+      const canEditRecord = canEditMedicalRecords();
+      const canRegisterConsultation = canRegisterMedicalConsultations();
       const latestConsultation = consultations[0];
       const accountLabel = !data.tieneCuentaDigital
         ? 'Sin cuenta digital'
@@ -4343,8 +4437,8 @@
             </div>
             <div class="member-dossier-actions">
               <span class="member-account-badge" style="background:var(--navy-l);color:var(--navy)">${escapeMemberText(accountLabel)}</span>
-              ${canManage ? `<button class="btn btn-ghost btn-sm" onclick="openMedicalRecordEditor()">${record ? '&#9998; Actualizar ficha' : '&#10010; Crear ficha clinica'}</button>` : ''}
-              ${canManage ? '<button class="btn btn-primary btn-sm" onclick="openMedicalConsultationForm()">&#10010; Registrar consulta</button>' : ''}
+              ${canEditRecord ? `<button class="btn btn-ghost btn-sm" onclick="openMedicalRecordEditor()">${record ? '&#9998; Actualizar ficha' : '&#10010; Crear ficha clinica'}</button>` : ''}
+              ${canRegisterConsultation ? '<button class="btn btn-primary btn-sm" onclick="openMedicalConsultationForm()">&#10010; Registrar consulta</button>' : ''}
             </div>
           </div>
 
@@ -4470,7 +4564,7 @@
     }
 
     function openMedicalRecordEditor() {
-      if (!canManageMedicalRecords()) {
+      if (!canEditMedicalRecords()) {
         showToast('No tiene permiso para editar expedientes medicos');
         return;
       }
@@ -4488,7 +4582,7 @@
     }
 
     async function saveMedicalRecord() {
-      if (!currentMedicalCedula || !canManageMedicalRecords()) return;
+      if (!currentMedicalCedula || !canEditMedicalRecords()) return;
       const record = currentMedicalData?.expediente;
       const payload = {
         tipoSangre: medicalInput('mr-blood-type'),
@@ -4520,7 +4614,7 @@
     }
 
     function openMedicalConsultationForm() {
-      if (!currentMedicalCedula || !canManageMedicalRecords()) {
+      if (!currentMedicalCedula || !canRegisterMedicalConsultations()) {
         showToast('No tiene permiso para registrar consultas');
         return;
       }
@@ -4533,7 +4627,7 @@
     }
 
     async function saveMedicalConsultation() {
-      if (!currentMedicalCedula || !canManageMedicalRecords()) return;
+      if (!currentMedicalCedula || !canRegisterMedicalConsultations()) return;
       const reason = medicalInput('mc-reason');
       if (!reason || reason.length < 3) {
         showToast('Indique el motivo de la consulta');
@@ -4650,7 +4744,7 @@
       <td style="font-size:12px;color:var(--g600)">${fmtDate(r.creadaEn)}</td>
       <td>${pillHTML(r.estado)}</td>
       <td>
-        ${r.estado === 'pendiente' ? `
+        ${hasPermission('aprobar_registros') && r.estado === 'pendiente' ? `
           <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">&#10003; Aprobar</button>
           <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">&#10007; Rechazar</button>
         ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || '-'}</span>`}
@@ -4659,6 +4753,7 @@
     }
 
     async function aprobarRegistro(id, nombre) {
+      if (!hasPermission('aprobar_registros')) return showToast('No tiene permiso para aprobar registros');
       if (!confirm(`¿Aprobar el registro de ${nombre}?`)) return;
       try {
         const res = await apiFetch(`/registro/admin/${id}/aprobar`, 'POST', {});
@@ -4668,6 +4763,7 @@
     }
 
     async function rechazarRegistro(id) {
+      if (!hasPermission('aprobar_registros')) return showToast('No tiene permiso para rechazar registros');
       const motivo = prompt('Motivo del rechazo (será visible para el miembro):');
       if (!motivo) return;
       try {
