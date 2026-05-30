@@ -112,6 +112,30 @@ const HVP_ADMINS = [
   },
 ];
 
+const getProductionAdmins = () => {
+  const temporaryPassword = String(process.env.ADMIN_PASSWORD || '').trim();
+  const unsafePasswords = new Set([
+    '',
+    'CHANGE_THIS_TEMP_PASSWORD',
+    'Hermandad2024!',
+  ]);
+
+  if (unsafePasswords.has(temporaryPassword) || temporaryPassword.length < 12) {
+    throw new Error('Configura ADMIN_PASSWORD en .env con una clave temporal segura de al menos 12 caracteres');
+  }
+
+  return [{
+    codigoHVP:    'HVP-ADMIN',
+    nombre:       'Administrador',
+    apellido:     'Maestro',
+    email:        'admin@hermandad.gob.do',
+    departamento: null,
+    rol:          'superadmin',
+    passwordHash: temporaryPassword,
+    debecambiarPassword: true,
+  }];
+};
+
 async function seedDev() {
   console.log('📦  Modo: PostgreSQL (Neon) — DEV\n');
 
@@ -219,7 +243,7 @@ async function seedProd() {
   }
   console.log(`✅  Categorías: ${nuevasCats} nuevas (total: ${await Category.count()})`);
 
-  for (const a of HVP_ADMINS) {
+  for (const a of getProductionAdmins()) {
     const [, created] = await AdminUser.findOrCreate({
       where: { codigoHVP: a.codigoHVP },
       defaults: a,

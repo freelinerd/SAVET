@@ -56,6 +56,11 @@ npm run sync
 npm run seed
 ```
 
+En produccion, `npm run seed` crea las categorias iniciales y solamente el usuario
+`HVP-ADMIN`. La clave temporal sale de `ADMIN_PASSWORD` y debe cambiarse en el
+primer inicio de sesion. Los demas usuarios del panel se crean desde la seccion
+de administracion con credenciales unicas.
+
 `npm run sync` tambien crea o verifica las tablas clinicas propias de SAVET:
 
 - `App_MedicalRecords`
