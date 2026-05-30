@@ -1,7 +1,7 @@
 const jwt       = require('jsonwebtoken');
 const AdminUser = require('../models/AdminUser');
 const { PERMISOS } = require('../utils/permisos');
-const { normalizeCodigoHVP } = require('../utils/adminIdentity');
+const { codigoHVPCandidates, findAdminByCodigo } = require('../utils/adminIdentity');
 
 const generateAdminToken = (admin) => jwt.sign(
   {
@@ -21,12 +21,11 @@ const generateAdminToken = (admin) => jwt.sign(
  * para que el panel muestre la pantalla de cambio obligatorio.
  */
 const loginAdmin = async (codigoHVP, password) => {
-  const codigo = normalizeCodigoHVP(codigoHVP);
-  if (!codigo?.startsWith('HVP') || codigo.length <= 3) {
+  if (!codigoHVPCandidates(codigoHVP).length) {
     throw { statusCode: 401, message: 'Código HVP inválido' };
   }
 
-  const admin = await AdminUser.findOne({ where: { codigoHVP: codigo } });
+  const admin = await findAdminByCodigo(codigoHVP);
   if (!admin)        throw { statusCode: 401, message: 'Código o contraseña incorrectos' };
   if (!admin.activo) throw { statusCode: 401, message: 'Cuenta desactivada. Contacte al administrador.' };
 

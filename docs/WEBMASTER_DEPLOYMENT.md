@@ -132,3 +132,23 @@ Si prefieren que SAVET use una API existente en lugar de SQL Server directo, env
 - Ejemplo de respuesta JSON.
 
 Con eso se adapta el servicio de consulta sin cambiar la app movil ni el panel.
+
+## 8. Diagnostico de acceso HVP-ADMIN
+
+Si el panel rechaza el usuario inicial, comprobar la cuenta sin mostrar la clave:
+
+```powershell
+cd C:\SAVET\backend
+npm run admin:check
+```
+
+El login acepta tanto `HVP-ADMIN` como `HVPADMIN`. Si la cuenta no existe, esta
+inactiva o la clave guardada no coincide con `ADMIN_PASSWORD`, restaurar
+unicamente el acceso administrativo:
+
+```powershell
+npm run admin:reset
+```
+
+El restablecimiento usa el valor actual de `ADMIN_PASSWORD` en `.env`, reactiva
+`HVP-ADMIN` y obliga a cambiar la clave despues del siguiente inicio de sesion.

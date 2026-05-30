@@ -30,6 +30,20 @@ const normalizeCodigoHVP = (codigo = '') => {
   return raw.startsWith('HVP') ? raw : `HVP${raw}`;
 };
 
+const codigoHVPCandidates = (codigo = '') => {
+  const canonical = normalizeCodigoHVP(codigo);
+  if (!canonical.startsWith('HVP') || canonical.length <= 3) return [];
+  return [...new Set([canonical, `HVP-${canonical.slice(3)}`])];
+};
+
+const findAdminByCodigo = async (codigo = '') => {
+  const candidates = codigoHVPCandidates(codigo);
+  if (!candidates.length) return null;
+  return AdminUser.findOne({
+    where: { codigoHVP: { [Op.in]: candidates } },
+  });
+};
+
 const generateCodigoHVP = async ({ nombre, apellido, rol, departamento } = {}) => {
   const rolePrefix = ROLE_PREFIX[rol] || normalizeToken(departamento).slice(0, 3) || 'USR';
   const initials = initialsFromName(nombre, apellido);
@@ -63,4 +77,6 @@ module.exports = {
   generateCodigoHVP,
   generateTemporaryPassword,
   normalizeCodigoHVP,
+  codigoHVPCandidates,
+  findAdminByCodigo,
 };

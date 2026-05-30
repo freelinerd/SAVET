@@ -8,7 +8,9 @@
     "dev": "nodemon server.js",
     "test:db": "node src/utils/testConnection.js",
     "sync": "node src/utils/syncTables.js",
-    "seed": "node src/utils/seed.js"
+    "seed": "node src/utils/seed.js",
+    "admin:check": "node src/utils/checkAdminAccess.js",
+    "admin:reset": "node src/utils/resetAdminPassword.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
