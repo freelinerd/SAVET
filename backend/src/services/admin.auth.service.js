@@ -1,6 +1,7 @@
 const jwt       = require('jsonwebtoken');
 const AdminUser = require('../models/AdminUser');
 const { PERMISOS } = require('../utils/permisos');
+const { normalizeCodigoHVP } = require('../utils/adminIdentity');
 
 const generateAdminToken = (admin) => jwt.sign(
   {
@@ -20,8 +21,8 @@ const generateAdminToken = (admin) => jwt.sign(
  * para que el panel muestre la pantalla de cambio obligatorio.
  */
 const loginAdmin = async (codigoHVP, password) => {
-  const codigo = codigoHVP?.toUpperCase().trim();
-  if (!codigo?.startsWith('HVP-')) {
+  const codigo = normalizeCodigoHVP(codigoHVP);
+  if (!codigo?.startsWith('HVP') || codigo.length <= 3) {
     throw { statusCode: 401, message: 'Código HVP inválido' };
   }
 

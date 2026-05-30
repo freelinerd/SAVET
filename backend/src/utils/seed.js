@@ -61,7 +61,7 @@ const TEST_APP_USERS = [
  */
 const HVP_ADMINS = [
   {
-    codigoHVP:    'HVP-ADMIN',
+    codigoHVP:    'HVPADMIN',
     nombre:       'Administrador',
     apellido:     'Maestro',
     email:        'admin@hermandad.gob.do',
@@ -71,7 +71,7 @@ const HVP_ADMINS = [
     debecambiarPassword: false,
   },
   {
-    codigoHVP:    'HVP-MED',
+    codigoHVP:    'HVPMED',
     nombre:       'Oficial',
     apellido:     'Médico',
     email:        'medico@hermandad.gob.do',
@@ -81,7 +81,7 @@ const HVP_ADMINS = [
     debecambiarPassword: true,
   },
   {
-    codigoHVP:    'HVP-LEG',
+    codigoHVP:    'HVPLEG',
     nombre:       'Oficial',
     apellido:     'Legal',
     email:        'legal@hermandad.gob.do',
@@ -91,7 +91,7 @@ const HVP_ADMINS = [
     debecambiarPassword: true,
   },
   {
-    codigoHVP:    'HVP-ADM',
+    codigoHVP:    'HVPADM',
     nombre:       'Oficial',
     apellido:     'Administrativo',
     email:        'admin.depto@hermandad.gob.do',
@@ -101,7 +101,7 @@ const HVP_ADMINS = [
     debecambiarPassword: true,
   },
   {
-    codigoHVP:    'HVP-BEN',
+    codigoHVP:    'HVPBEN',
     nombre:       'Oficial',
     apellido:     'Beneficios',
     email:        'beneficios@hermandad.gob.do',
