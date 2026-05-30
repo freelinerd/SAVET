@@ -939,7 +939,10 @@
         </div>
         <div class="nav-label" style="margin-top:8px">Gestión</div>
         <div class="nav-item" onclick="goTo('users')">
-          <span class="nav-icon">&#128101;</span> Usuarios
+          <span class="nav-icon">&#128241;</span> Accesos App
+        </div>
+        <div class="nav-item" onclick="goTo('member-lookup')">
+          <span class="nav-icon">&#128269;</span> Consulta de Miembros
         </div>
         <div class="nav-item" onclick="goTo('registros')">
           <span class="nav-icon">&#128221;</span> Registros
@@ -1142,6 +1145,45 @@
               </tbody>
             </table>
           </div>
+        </div>
+
+        <!-- CONSULTA DE MIEMBROS -->
+        <div id="page-member-lookup" class="page">
+          <div class="page-header">
+            <div>
+              <div class="page-title"><span class="page-title-icon">&#128269;</span> Consulta de Miembros</div>
+              <div class="page-sub">Informaci&oacute;n institucional y estado de acceso digital</div>
+            </div>
+          </div>
+          <div class="table-card" style="padding:20px">
+            <div style="max-width:760px">
+              <label for="member-lookup-search" style="display:block;font-size:13px;font-weight:800;color:var(--g700);margin-bottom:8px">Buscar veterano</label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <input class="search-box" id="member-lookup-search" style="flex:1;min-width:240px" placeholder="C&eacute;dula, nombre o n&uacute;mero de afiliado"
+                  onkeydown="if(event.key==='Enter')searchHermandadMembers()">
+                <button class="btn btn-primary" onclick="searchHermandadMembers()">&#128269; Buscar</button>
+              </div>
+              <div style="font-size:12px;color:var(--g600);margin-top:8px">Escriba al menos 3 caracteres.</div>
+            </div>
+          </div>
+          <div class="table-card" id="member-lookup-results-card" style="display:none">
+            <div class="table-toolbar">
+              <h3><span class="section-icon">&#128101;</span> Resultados</h3>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Miembro</th>
+                  <th>C&eacute;dula</th>
+                  <th>No. Afiliado</th>
+                  <th>Tel&eacute;fono</th>
+                  <th>Acci&oacute;n</th>
+                </tr>
+              </thead>
+              <tbody id="member-lookup-tbody"></tbody>
+            </table>
+          </div>
+          <div id="member-lookup-detail"></div>
         </div>
 
         <div id="page-registros" class="page">
@@ -1841,6 +1883,7 @@
     function applyRoleUI() {
       setNavVisible('requests', hasPermission('ver_solicitudes'));
       setNavVisible('users', hasPermission('ver_miembros') || canManageAccess() || canEditMembers());
+      setNavVisible('member-lookup', hasPermission('ver_miembros') || canManageAccess() || canEditMembers());
       setNavVisible('registros', hasPermission('ver_registros'));
       setNavVisible('categories', hasPermission('gestionar_categorias'));
       setNavVisible('admins', hasPermission('gestionar_admins'));
@@ -1980,6 +2023,7 @@
       dashboard: 'Dashboard',
       requests: 'Solicitudes',
       users: 'Accesos de Miembros',
+      'member-lookup': 'Consulta de Miembros',
       categories: 'Categorías',
       registros: 'Solicitudes de Registro',
       admins: 'Administradores HVP',
@@ -2728,6 +2772,161 @@
       openNewUser();
       document.getElementById('user-modal-title').textContent = 'PIN temporal generado';
       showUserCreatedSummary(data);
+    }
+
+    // ----------------------------------------------------------------
+    // CONSULTA INSTITUCIONAL DE MIEMBROS
+    // ----------------------------------------------------------------
+    let currentMemberConsultation = null;
+
+    function escapeMemberText(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    async function searchHermandadMembers() {
+      const input = document.getElementById('member-lookup-search');
+      const resultsCard = document.getElementById('member-lookup-results-card');
+      const tbody = document.getElementById('member-lookup-tbody');
+      const detail = document.getElementById('member-lookup-detail');
+      const q = input?.value.trim() || '';
+
+      if (q.length < 3) {
+        showToast('Escriba al menos 3 caracteres');
+        input?.focus();
+        return;
+      }
+
+      resultsCard.style.display = 'block';
+      detail.innerHTML = '';
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">Consultando la base de datos de la Hermandad...</td></tr>';
+
+      try {
+        const res = await apiFetchAdmin(`/members/search?q=${encodeURIComponent(q)}`);
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red);padding:24px">${escapeMemberText(res.message || 'No se pudo completar la busqueda')}</td></tr>`;
+          return;
+        }
+        renderHermandadMemberResults(res.data.members || []);
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--red);padding:24px">No se pudo conectar con la base de datos.</td></tr>';
+      }
+    }
+
+    function renderHermandadMemberResults(members) {
+      const tbody = document.getElementById('member-lookup-tbody');
+      if (!members.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">No encontramos miembros con esos datos.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = members.map(member => {
+        const cedula = member.cedula || '';
+        const encodedCedula = encodeURIComponent(cedula);
+        return `<tr>
+          <td><div class="td-name">${escapeMemberText(memberFullName(member))}</div></td>
+          <td style="font-family:monospace;font-size:13px">${escapeMemberText(cedula)}</td>
+          <td style="font-size:13px">${escapeMemberText(member.noAfiliado || 'No registrado')}</td>
+          <td style="font-size:13px">${escapeMemberText(member.telefono || 'No registrado')}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="consultMemberDetails('${encodedCedula}')">Ver ficha</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function consultMemberDetails(encodedCedula) {
+      const detail = document.getElementById('member-lookup-detail');
+      detail.innerHTML = '<div class="table-card" style="padding:24px;text-align:center;color:var(--g400)">Cargando ficha del miembro...</div>';
+
+      try {
+        const res = await apiFetchAdmin(`/members/${encodedCedula}`);
+        if (!res.ok) {
+          detail.innerHTML = `<div class="table-card" style="padding:24px;color:var(--red)">${escapeMemberText(res.message || 'No se pudo cargar la ficha')}</div>`;
+          return;
+        }
+        currentMemberConsultation = res.data;
+        renderMemberConsultation(res.data);
+      } catch {
+        detail.innerHTML = '<div class="table-card" style="padding:24px;color:var(--red)">No se pudo conectar con la base de datos.</div>';
+      }
+    }
+
+    function renderMemberConsultation(data = {}) {
+      const detail = document.getElementById('member-lookup-detail');
+      const member = data.member || data.profile || {};
+      const cedula = data.cedula || member.cedula || '';
+      const encodedCedula = encodeURIComponent(cedula);
+      const accountLabel = !data.tieneAccesoApp
+        ? 'Sin cuenta SAVET'
+        : (data.activoApp ? 'Cuenta activa' : 'Cuenta desactivada');
+      const accountColor = !data.tieneAccesoApp
+        ? 'var(--gold-l)'
+        : (data.activoApp ? 'var(--grn-l)' : 'var(--red-l)');
+      const accountTextColor = !data.tieneAccesoApp
+        ? '#7A5E00'
+        : (data.activoApp ? 'var(--green)' : 'var(--red)');
+      const accountAction = data.tieneAccesoApp
+        ? `<button class="btn btn-ghost btn-sm" onclick="openMemberAccountFromLookup('${encodedCedula}')">&#128241; Ver cuenta digital</button>`
+        : (canManageAccess()
+          ? `<button class="btn btn-primary btn-sm" onclick="createMemberAccessFromLookup('${encodedCedula}')">&#10010; Crear acceso app</button>`
+          : '');
+
+      detail.innerHTML = `
+        <div class="table-card" style="margin-top:16px;padding:20px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+            <div>
+              <div style="font-size:20px;font-weight:800;color:var(--navy)">${escapeMemberText(memberFullName(member))}</div>
+              <div style="font-size:13px;color:var(--g600);margin-top:4px">${escapeMemberText(cedula)} &middot; ${escapeMemberText(member.noAfiliado || 'Sin numero de afiliado')}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="background:${accountColor};color:${accountTextColor};padding:7px 10px;border-radius:12px;font-size:12px;font-weight:800">${accountLabel}</span>
+              ${accountAction}
+            </div>
+          </div>
+          <div style="font-size:13px;font-weight:800;color:var(--g700);margin-bottom:10px">&#128203; Datos registrados en la Hermandad</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+            ${memberInfoTile('Telefono', escapeMemberText(member.telefono || 'No registrado'), '&#128222;')}
+            ${memberInfoTile('Telefono alterno', escapeMemberText(member.telefono2 || 'No registrado'), '&#128222;')}
+            ${memberInfoTile('Correo', escapeMemberText(member.email || 'No registrado'), '&#9993;')}
+            ${memberInfoTile('Rango', escapeMemberText(member.rango || 'No registrado'), '&#127894;')}
+            ${memberInfoTile('Institucion', escapeMemberText(member.institucionOrigen || 'No registrada'), '&#127979;')}
+            ${memberInfoTile('Pension', escapeMemberText(member.pensionNumero || 'No registrada'), '&#128196;')}
+            ${memberInfoTile('Codigo pension', escapeMemberText(member.codigoPension || 'No registrado'), '&#128290;')}
+            ${memberInfoTile('Fecha de ingreso', member.fechaIngreso ? escapeMemberText(fmtDate(member.fechaIngreso)) : 'No registrada', '&#128197;')}
+          </div>
+          <div style="margin-top:16px;background:var(--g50);border:1px solid var(--g100);border-radius:10px;padding:12px 14px">
+            <div style="font-size:12px;color:var(--g600);font-weight:800;text-transform:uppercase">&#128241; Acceso digital SAVET</div>
+            <div style="font-size:14px;color:var(--g800);font-weight:700;margin-top:4px">${accountLabel}${data.rolApp ? ` &middot; Rol: ${escapeMemberText(data.rolApp)}` : ''}</div>
+          </div>
+        </div>`;
+    }
+
+    function createMemberAccessFromLookup(encodedCedula) {
+      if (!canManageAccess()) {
+        showToast('No tiene permiso para crear accesos');
+        return;
+      }
+      const cedula = decodeURIComponent(String(encodedCedula));
+      openNewUser();
+      document.getElementById('u-cedula').value = cedula;
+      lookupUserCedula();
+    }
+
+    async function openMemberAccountFromLookup(encodedCedula) {
+      const cedula = decodeURIComponent(String(encodedCedula));
+      let user = userSource().find(item => item.cedula === cedula || item.cedulaUsuario === cedula);
+      if (!user) {
+        await loadUsers(false);
+        user = userSource().find(item => item.cedula === cedula || item.cedulaUsuario === cedula);
+      }
+      if (!user) {
+        showToast('No se pudo cargar la cuenta digital');
+        return;
+      }
+      openEditUser(user.id || user._id);
     }
 
     // ----------------------------------------------------------------

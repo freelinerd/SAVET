@@ -48,7 +48,7 @@ const searchMembersDev = async (query) => {
   const results = await readDb.query(
     `SELECT id, cedula, "noAfiliado", nombre, apellido, telefono, email
      FROM test_miembros
-     WHERE cedula ILIKE :q OR nombre ILIKE :q OR apellido ILIKE :q
+     WHERE cedula ILIKE :q OR "noAfiliado" ILIKE :q OR nombre ILIKE :q OR apellido ILIKE :q
      LIMIT 20`,
     { replacements: { q: `%${query}%` }, type: QueryTypes.SELECT }
   );
@@ -116,6 +116,7 @@ const searchMembersProd = async (query) => {
           s.Cedula11Digitos LIKE :q
        OR s.CedulaDigitos   LIKE :q
        OR s.Identificacion  LIKE :q
+       OR s.NumeroSocio     LIKE :q
        OR s.Nombres         LIKE :q
        OR s.Apellidos       LIKE :q
      )

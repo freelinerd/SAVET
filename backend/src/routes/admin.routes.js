@@ -598,6 +598,17 @@ router.get('/members/:cedula',
     const member = await memberService.findMemberByCedula(req.params.cedula);
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
     const memberProfile = member ? publicMemberProfile(member) : null;
+    await logAdminAction(req, {
+      accion: 'miembro.consultar_ficha',
+      entidad: 'MiembroHermandad',
+      entidadId: member?.id || strip(req.params.cedula),
+      descripcion: `Consulto ficha de miembro ${format(req.params.cedula)}`,
+      metadata: {
+        cedula: format(req.params.cedula),
+        enHermandad: member !== null,
+        tieneAccesoApp: auth !== null,
+      },
+    });
     return R.ok(res, {
       member: memberProfile,
       profile: auth ? mergedAccessProfile(auth, member) : memberProfile,
