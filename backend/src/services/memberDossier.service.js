@@ -54,6 +54,18 @@ const digitalAccount = (auth) => {
     ultimoAcceso: auth.ultimoAcceso,
     creadoEn: auth.created_at,
     actualizadoEn: auth.updated_at,
+    perfilLocal: {
+      nombre: auth.nombre || null,
+      apellido: auth.apellido || null,
+      telefono: auth.telefono || null,
+      telefono2: auth.telefono2 || null,
+      email: auth.email || null,
+      noAfiliado: auth.noAfiliado || null,
+      rango: auth.rango || null,
+      institucionOrigen: auth.institucionOrigen || null,
+      pensionNumero: auth.pensionNumero || null,
+      codigoPension: auth.codigoPension || null,
+    },
   };
 };
 
