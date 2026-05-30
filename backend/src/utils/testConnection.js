@@ -40,7 +40,7 @@ async function test() {
   } else {
     // Verificar SQL Server
     try {
-      const [{ total }] = await sequelize.query(
+      const [{ total }] = await hermandadSequelize.query(
         `SELECT COUNT(*) AS total FROM [Cooperativa].[Socio]`,
         { type: QueryTypes.SELECT }
       );
@@ -50,7 +50,7 @@ async function test() {
     }
 
     try {
-      const [{ total }] = await sequelize.query(
+      const [{ total }] = await hermandadSequelize.query(
         `SELECT COUNT(*) AS total FROM [Pensionado].[SocioPensionado]`,
         { type: QueryTypes.SELECT }
       );
