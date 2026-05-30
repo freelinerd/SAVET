@@ -1,5 +1,6 @@
 const { sequelize, hermandadSequelize } = require('../config/database');
 const { QueryTypes } = require('sequelize');
+const { isValid } = require('../utils/cedula');
 
 /**
  * MemberService
@@ -129,7 +130,14 @@ const searchMembersProd = async (query) => {
 
 // ── Exports — misma interfaz sin importar el modo ─────────────────
 const findMemberByCedula = IS_DEV ? findMemberByCedulaDev : findMemberByCedulaProd;
-const searchMembers      = IS_DEV ? searchMembersDev      : searchMembersProd;
+const searchMembersByText = IS_DEV ? searchMembersDev : searchMembersProd;
+const searchMembers = async (query) => {
+  if (isValid(query)) {
+    const exact = await findMemberByCedula(query);
+    return exact ? [exact] : [];
+  }
+  return searchMembersByText(query);
+};
 const memberExists       = async (cedula) => (await findMemberByCedula(cedula)) !== null;
 
 module.exports = { findMemberByCedula, memberExists, searchMembers };

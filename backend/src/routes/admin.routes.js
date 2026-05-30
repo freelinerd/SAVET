@@ -7,6 +7,7 @@ const AdminAuditLog    = require('../models/AdminAuditLog');
 const AppAuth          = require('../models/AppAuth');
 const Category         = require('../models/Category');
 const memberService    = require('../services/member.service');
+const memberDossier    = require('../services/memberDossier.service');
 const reqService       = require('../services/request.service');
 const { protectAdmin, requireAdminRole, requirePermiso, requireAnyPermiso, checkPasswordChange } = require('../middleware/admin.middleware');
 const { PERMISOS, ROLES, calcularPermisos } = require('../utils/permisos');
@@ -81,17 +82,17 @@ const mergedAccessProfile = (auth, member = null) => {
     id: official.id || null,
     cedula: format(auth?.cedula || official.cedula),
     noAfiliado: official.noAfiliado || local.noAfiliado || null,
-    nombre: local.nombre || official.nombre || '',
-    apellido: local.apellido || official.apellido || '',
-    telefono: local.telefono || official.telefono || null,
-    telefono2: local.telefono2 || official.telefono2 || null,
-    email: local.email || official.email || null,
-    rango: local.rango || official.rango || null,
-    institucionOrigen: local.institucionOrigen || official.institucionOrigen || null,
-    pensionNumero: local.pensionNumero || official.pensionNumero || null,
-    codigoPension: local.codigoPension || official.codigoPension || null,
-    fechaIngreso: local.fechaIngreso || official.fechaIngreso || null,
-    fechaNacimiento: local.fechaNacimiento || official.fechaNacimiento || null,
+    nombre: official.nombre || local.nombre || '',
+    apellido: official.apellido || local.apellido || '',
+    telefono: official.telefono || local.telefono || null,
+    telefono2: official.telefono2 || local.telefono2 || null,
+    email: official.email || local.email || null,
+    rango: official.rango || local.rango || null,
+    institucionOrigen: official.institucionOrigen || local.institucionOrigen || null,
+    pensionNumero: official.pensionNumero || local.pensionNumero || null,
+    codigoPension: official.codigoPension || local.codigoPension || null,
+    fechaIngreso: official.fechaIngreso || local.fechaIngreso || null,
+    fechaNacimiento: official.fechaNacimiento || local.fechaNacimiento || null,
     enHermandad: member !== null,
     origenRegistro: member ? 'hermandad' : (auth?.origenRegistro || 'manual'),
   };
@@ -598,17 +599,6 @@ router.get('/members/:cedula',
     const member = await memberService.findMemberByCedula(req.params.cedula);
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
     const memberProfile = member ? publicMemberProfile(member) : null;
-    await logAdminAction(req, {
-      accion: 'miembro.consultar_ficha',
-      entidad: 'MiembroHermandad',
-      entidadId: member?.id || strip(req.params.cedula),
-      descripcion: `Consulto ficha de miembro ${format(req.params.cedula)}`,
-      metadata: {
-        cedula: format(req.params.cedula),
-        enHermandad: member !== null,
-        tieneAccesoApp: auth !== null,
-      },
-    });
     return R.ok(res, {
       member: memberProfile,
       profile: auth ? mergedAccessProfile(auth, member) : memberProfile,
@@ -620,6 +610,28 @@ router.get('/members/:cedula',
     });
   } catch (err) { next(err); }
 });
+
+router.get('/members/:cedula/dossier',
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  async (req, res, next) => {
+    try {
+      if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
+      const dossier = await memberDossier.getMemberDossier(req.params.cedula);
+      await logAdminAction(req, {
+        accion: 'miembro.consultar_ficha',
+        entidad: 'MiembroHermandad',
+        entidadId: dossier.miembro?.id || strip(req.params.cedula),
+        descripcion: `Consulto ficha de miembro ${format(req.params.cedula)}`,
+        metadata: {
+          cedula: dossier.cedula,
+          enHermandad: dossier.enHermandad,
+          tieneAccesoApp: dossier.tieneAccesoApp,
+        },
+      });
+      return R.ok(res, { dossier });
+    } catch (err) { next(err); }
+  }
+);
 
 router.post('/members/:cedula/grant-access',
   requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
