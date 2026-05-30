@@ -49,6 +49,7 @@ flutter:
   assets:
     - assets/logo_hermandad.png
     - assets/savet_logo.png
+    - assets/savet_icon.png
     - assets/savet_solo.png
     - assets/tele_logo.png
     - assets/museo.jpeg

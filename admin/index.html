@@ -1397,7 +1397,7 @@
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Todas las solicitudes</h3>
-              <input class="search-box" id="req-search" placeholder="Buscar por miembro..." oninput="filterRequests()">
+              <input class="search-box" id="req-search" placeholder="Buscar por miembro..." oninput="debounceSearch('requests', filterRequests)">
               <select class="filter" id="req-filter-estado" onchange="filterRequests()">
                 <option value="">Todos los estados</option>
                 <option value="pendiente">Pendientes</option>
@@ -1449,7 +1449,7 @@
             <div class="table-toolbar">
               <h3><span class="section-icon">&#128241;</span> Miembros con acceso a la app</h3>
               <input class="search-box" id="user-search" placeholder="Buscar por nombre o cédula..."
-                oninput="filterUsers()">
+                oninput="debounceSearch('users', filterUsers)">
               <select class="filter" id="user-filter-rol" onchange="filterUsers()">
                 <option value="">Todos los roles</option>
                 <option value="member">Miembros</option>
@@ -1491,8 +1491,8 @@
               <label for="member-lookup-search" style="display:block;font-size:13px;font-weight:800;color:var(--g700);margin-bottom:8px">Buscar veterano</label>
               <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <input class="search-box" id="member-lookup-search" style="flex:1;min-width:240px" placeholder="C&eacute;dula, nombre o n&uacute;mero de afiliado"
-                  onkeydown="if(event.key==='Enter')searchHermandadMembers()">
-                <button class="btn btn-primary" onclick="searchHermandadMembers()">&#128269; Buscar</button>
+                  oninput="scheduleMemberLookupSearch()" onkeydown="if(event.key==='Enter')runSearchNow('member-lookup', () => searchHermandadMembers())">
+                <button class="btn btn-primary" onclick="runSearchNow('member-lookup', () => searchHermandadMembers())">&#128269; Buscar</button>
               </div>
               <div style="font-size:12px;color:var(--g600);margin-top:8px">Escriba al menos 3 caracteres.</div>
             </div>
@@ -1630,7 +1630,7 @@
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Ultimas acciones</h3>
-              <input class="search-box" id="log-codigo" placeholder="Filtrar HVP..." onkeydown="if(event.key==='Enter')loadLogs()">
+              <input class="search-box" id="log-codigo" placeholder="Filtrar HVP..." oninput="debounceSearch('logs', loadLogs)" onkeydown="if(event.key==='Enter')runSearchNow('logs', loadLogs)">
               <select class="filter" id="log-entidad" onchange="loadLogs()">
                 <option value="">Todas las areas</option>
                 <option value="AdminUser">Admins HVP</option>
@@ -1781,8 +1781,8 @@
               <label for="medical-search" style="display:block;font-size:13px;font-weight:800;color:var(--g700);margin-bottom:8px">Buscar paciente</label>
               <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <input class="search-box" id="medical-search" style="flex:1;min-width:240px" placeholder="C&eacute;dula, nombre o n&uacute;mero de afiliado"
-                  onkeydown="if(event.key==='Enter')searchMedicalPatients()">
-                <button class="btn btn-primary" onclick="searchMedicalPatients()">&#128269; Buscar</button>
+                  oninput="scheduleMedicalPatientSearch()" onkeydown="if(event.key==='Enter')runSearchNow('medical-records', () => searchMedicalPatients())">
+                <button class="btn btn-primary" onclick="runSearchNow('medical-records', () => searchMedicalPatients())">&#128269; Buscar</button>
               </div>
               <div style="font-size:12px;color:var(--g600);margin-top:8px">La ficha cl&iacute;nica es confidencial. Cada consulta queda registrada en la bit&aacute;cora.</div>
             </div>
@@ -1804,7 +1804,6 @@
               <tbody id="medical-results-tbody"></tbody>
             </table>
           </div>
-          <div id="medical-record-detail"></div>
         </div>
 
       </div><!-- /content -->
@@ -1897,6 +1896,17 @@
         <button class="close-btn" onclick="closeModal('modal-member-dossier')">&times;</button>
       </div>
       <div class="member-dossier-modal-body" id="member-dossier-content"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Ficha completa del expediente medico -->
+  <div id="modal-medical-dossier" class="overlay">
+    <div class="modal member-dossier-modal">
+      <div class="modal-header">
+        <span class="modal-title">&#129658; Expediente m&eacute;dico</span>
+        <button class="close-btn" onclick="closeModal('modal-medical-dossier')">&times;</button>
+      </div>
+      <div class="member-dossier-modal-body" id="medical-dossier-content"></div>
     </div>
   </div>
 
@@ -2024,7 +2034,10 @@
     let activeMedicalDossierTab = 'resumen';
     let activeMemberDossierTab = 'perfil';
     let returnToMemberDossierCedula = null;
+    let activePage = 'dashboard';
     const realtimeRefreshTimers = {};
+    const searchDebounceTimers = {};
+    const SEARCH_DEBOUNCE_MS = 600;
 
     // Realtime notifications
     // ----------------------------------------------------------------
@@ -2173,22 +2186,22 @@
     function refreshRealtimeArea(area) {
       clearTimeout(realtimeRefreshTimers[area]);
       realtimeRefreshTimers[area] = setTimeout(() => {
-        if (area === 'solicitudes' && hasPermission('ver_solicitudes')) loadRequests();
-        if (area === 'registros' && hasPermission('ver_registros')) loadRegistros();
-        if (area === 'emergencias' && hasPermission('ver_emergencias')) loadEmergencias();
-        if (area === 'telemedicina' && hasPermission('ver_telemedicina')) loadTelemedicina();
-        if (area === 'expedientes_medicos' && hasPermission('ver_expedientes_medicos') && currentMedicalCedula) loadMedicalRecord(currentMedicalCedula);
-        if (area === 'usuarios_app' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
-      if (area === 'categorias' && hasPermission('gestionar_categorias')) loadCategories();
-      if (area === 'admins' && hasPermission('gestionar_admins')) {
-        loadSistema();
-        loadAdmins();
-      }
-      if (hasPermission('ver_logs') && ['solicitudes', 'registros', 'emergencias', 'telemedicina', 'expedientes_medicos', 'usuarios_app', 'categorias', 'admins'].includes(area)) {
-        loadLogs();
-      }
+        if (area === 'solicitudes' && activePage === 'requests' && hasPermission('ver_solicitudes')) loadRequests();
+        if (area === 'registros' && activePage === 'registros' && hasPermission('ver_registros')) loadRegistros();
+        if (area === 'emergencias' && activePage === 'emergencias' && hasPermission('ver_emergencias')) loadEmergencias();
+        if (area === 'telemedicina' && activePage === 'telemedicina' && hasPermission('ver_telemedicina')) loadTelemedicina();
+        if (area === 'expedientes_medicos' && activePage === 'medical-records' && hasPermission('ver_expedientes_medicos') && currentMedicalCedula) loadMedicalRecord(currentMedicalCedula);
+        if (area === 'usuarios_app' && activePage === 'users' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
+        if (area === 'categorias' && activePage === 'categories' && hasPermission('gestionar_categorias')) loadCategories();
+        if (area === 'admins' && ['admins', 'permisos'].includes(activePage) && hasPermission('gestionar_admins')) {
+          loadSistema();
+          loadAdmins();
+        }
+        if (activePage === 'logs' && hasPermission('ver_logs') && ['solicitudes', 'registros', 'emergencias', 'telemedicina', 'expedientes_medicos', 'usuarios_app', 'categorias', 'admins'].includes(area)) {
+          loadLogs();
+        }
         if (['solicitudes', 'registros', 'emergencias', 'telemedicina', 'usuarios_app'].includes(area)) {
-          loadDashboard();
+          if (activePage === 'dashboard') refreshDashboard();
         }
       }, 250);
     }
@@ -2291,6 +2304,7 @@
     function doLogout() {
       if (socket) { socket.disconnect(); socket = null; }
       if (sosAudio) { sosAudio.pause(); sosAudio.currentTime = 0; }
+      resetAllSectionStates();
       token = null;
       currentUser = null;
       localStorage.removeItem('herm_token');
@@ -2392,14 +2406,7 @@
         localStorage.setItem('herm_token', token);
         document.getElementById('change-password-overlay').style.display = 'none';
         applyRoleUI();
-        if (hasPermission('ver_solicitudes')) loadRequests();
-        if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) loadUsers();
-        if (hasPermission('ver_registros')) loadRegistros();
-        if (hasPermission('gestionar_categorias')) loadCategories();
-        if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
-        if (hasPermission('ver_emergencias')) loadEmergencias();
-        if (hasPermission('ver_telemedicina')) loadTelemedicina();
-        if (hasPermission('ver_logs')) loadLogs();
+        goTo(activePage);
         initRealtime();
         showToast('Contraseña actualizada');
       } catch {
@@ -2424,18 +2431,7 @@
       }
       if (!currentUser?.debecambiarPassword) initRealtime();
 
-      if (hasPermission('ver_solicitudes')) {
-        loadRequests();
-      } else {
-        loadDashboard();
-      }
-      if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) loadUsers();
-      if (hasPermission('ver_registros')) loadRegistros();
-      if (hasPermission('gestionar_categorias')) loadCategories();
-      if (hasPermission('gestionar_admins')) { loadSistema(); loadAdmins(); }
-      if (hasPermission('ver_emergencias')) loadEmergencias();
-      if (hasPermission('ver_telemedicina')) loadTelemedicina();
-      if (hasPermission('ver_logs')) loadLogs();
+      goTo(activePage);
       if (currentUser?.debecambiarPassword) {
         setTimeout(() => mostrarCambioPassword(), 250);
       }
@@ -2490,7 +2486,149 @@
       logs: 'Bitácora'
     };
 
+    function clearSearchDebounce(key) {
+      clearTimeout(searchDebounceTimers[key]);
+      delete searchDebounceTimers[key];
+    }
+
+    function debounceSearch(key, callback) {
+      clearSearchDebounce(key);
+      searchDebounceTimers[key] = setTimeout(() => {
+        delete searchDebounceTimers[key];
+        callback();
+      }, SEARCH_DEBOUNCE_MS);
+    }
+
+    function runSearchNow(key, callback) {
+      clearSearchDebounce(key);
+      callback();
+    }
+
+    function closeModalIfPresent(id) {
+      document.getElementById(id)?.classList.remove('open');
+    }
+
+    function resetMemberLookupState(clearInput = true) {
+      clearSearchDebounce('member-lookup');
+      if (clearInput) document.getElementById('member-lookup-search').value = '';
+      document.getElementById('member-lookup-results-card').style.display = 'none';
+      document.getElementById('member-lookup-tbody').innerHTML = '';
+      document.getElementById('member-dossier-content').innerHTML = '';
+      currentMemberConsultation = null;
+      activeMemberDossierTab = 'perfil';
+      returnToMemberDossierCedula = null;
+      closeModalIfPresent('modal-member-dossier');
+      closeModalIfPresent('modal-user');
+    }
+
+    function resetMedicalRecordsState(clearInput = true) {
+      clearSearchDebounce('medical-records');
+      if (clearInput) document.getElementById('medical-search').value = '';
+      document.getElementById('medical-results-card').style.display = 'none';
+      document.getElementById('medical-results-tbody').innerHTML = '';
+      document.getElementById('medical-dossier-content').innerHTML = '';
+      currentMedicalCedula = null;
+      currentMedicalData = null;
+      activeMedicalDossierTab = 'resumen';
+      closeModalIfPresent('modal-medical-dossier');
+      closeModalIfPresent('modal-medical-record');
+      closeModalIfPresent('modal-medical-consultation');
+    }
+
+    function resetPageState(page) {
+      if (page === 'dashboard') {
+        allRequests = [];
+        allUsers = [];
+        usingMockRequests = false;
+        usingMockUsers = false;
+        ['s-total', 's-pend', 's-proc', 's-comp', 's-rech', 's-users'].forEach(id => {
+          document.getElementById(id).textContent = '0';
+        });
+        document.getElementById('pending-count').textContent = '';
+        document.getElementById('recent-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'requests') {
+        clearSearchDebounce('requests');
+        document.getElementById('req-search').value = '';
+        document.getElementById('req-filter-estado').value = '';
+        document.getElementById('req-filter-depto').value = '';
+        allRequests = [];
+        usingMockRequests = false;
+        document.getElementById('req-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+        closeModalIfPresent('modal-request');
+      }
+      if (page === 'users') {
+        clearSearchDebounce('users');
+        document.getElementById('user-search').value = '';
+        document.getElementById('user-filter-rol').value = '';
+        allUsers = [];
+        usingMockUsers = false;
+        document.getElementById('user-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+        closeModalIfPresent('modal-user');
+      }
+      if (page === 'member-lookup') resetMemberLookupState();
+      if (page === 'medical-records') resetMedicalRecordsState();
+      if (page === 'logs') {
+        clearSearchDebounce('logs');
+        document.getElementById('log-codigo').value = '';
+        document.getElementById('log-entidad').value = '';
+        allLogs = [];
+        document.getElementById('logs-tbody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'registros') {
+        document.getElementById('reg-filter').value = 'pendiente';
+        document.getElementById('reg-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'emergencias') {
+        document.getElementById('emer-filter').value = '';
+        document.getElementById('emer-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'telemedicina') {
+        document.getElementById('tele-filter').value = '';
+        document.getElementById('tele-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'categories') {
+        document.getElementById('cat-tbody').innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+      }
+      if (page === 'admins') {
+        allAdmins = [];
+        document.getElementById('admins-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+        closeModalIfPresent('modal-admin');
+      }
+      if (page === 'permisos') {
+        allAdmins = [];
+        todosLosRoles = [];
+        todosLosPermisos = [];
+        document.getElementById('permisos-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">Cargando...</td></tr>';
+        closeModalIfPresent('modal-permisos');
+      }
+    }
+
+    function resetAllSectionStates() {
+      ['dashboard', 'requests', 'users', 'member-lookup', 'medical-records', 'logs', 'registros', 'emergencias', 'telemedicina', 'categories', 'admins', 'permisos']
+        .forEach(resetPageState);
+      activePage = 'dashboard';
+    }
+
+    function loadPageData(page) {
+      if (page === 'dashboard') refreshDashboard();
+      if (page === 'requests' && hasPermission('ver_solicitudes')) loadRequests();
+      if (page === 'users' && (hasPermission('ver_miembros') || canManageAccess() || canEditMembers())) loadUsers();
+      if (page === 'registros' && hasPermission('ver_registros')) loadRegistros();
+      if (page === 'categories' && hasPermission('gestionar_categorias')) loadCategories();
+      if (page === 'admins' && hasPermission('gestionar_admins')) loadAdmins();
+      if (page === 'permisos' && hasPermission('gestionar_admins')) {
+        loadSistema();
+        loadAdmins();
+      }
+      if (page === 'logs' && hasPermission('ver_logs')) loadLogs();
+      if (page === 'emergencias' && hasPermission('ver_emergencias')) loadEmergencias();
+      if (page === 'telemedicina' && hasPermission('ver_telemedicina')) loadTelemedicina();
+    }
+
     function goTo(page) {
+      if (activePage !== page) resetPageState(activePage);
+      activePage = page;
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       const eventTarget = window.event?.currentTarget;
       const trigger = eventTarget?.classList?.contains('nav-item')
@@ -2500,6 +2638,7 @@
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
       document.getElementById(`page-${page}`).classList.add('active');
       document.getElementById('page-heading').textContent = pageTitles[page] || page;
+      loadPageData(page);
       if (window.innerWidth < 769) document.getElementById('sidebar').classList.remove('open');
     }
 
@@ -3250,15 +3389,31 @@
         .replace(/'/g, '&#039;');
     }
 
-    async function searchHermandadMembers() {
+    function scheduleMemberLookupSearch() {
+      const q = document.getElementById('member-lookup-search')?.value.trim() || '';
+      if (!q) {
+        resetMemberLookupState(false);
+        return;
+      }
+      if (q.length < 3) {
+        clearSearchDebounce('member-lookup');
+        document.getElementById('member-lookup-results-card').style.display = 'none';
+        return;
+      }
+      debounceSearch('member-lookup', () => searchHermandadMembers(false));
+    }
+
+    async function searchHermandadMembers(showValidation = true) {
       const input = document.getElementById('member-lookup-search');
       const resultsCard = document.getElementById('member-lookup-results-card');
       const tbody = document.getElementById('member-lookup-tbody');
       const q = input?.value.trim() || '';
 
       if (q.length < 3) {
-        showToast('Escriba al menos 3 caracteres');
-        input?.focus();
+        if (showValidation) {
+          showToast('Escriba al menos 3 caracteres');
+          input?.focus();
+        }
         return;
       }
 
@@ -4079,20 +4234,38 @@
       return hasPermission('gestionar_expedientes_medicos');
     }
 
-    async function searchMedicalPatients() {
+    function scheduleMedicalPatientSearch() {
+      const q = document.getElementById('medical-search')?.value.trim() || '';
+      if (!q) {
+        resetMedicalRecordsState(false);
+        return;
+      }
+      if (q.length < 3) {
+        clearSearchDebounce('medical-records');
+        document.getElementById('medical-results-card').style.display = 'none';
+        return;
+      }
+      debounceSearch('medical-records', () => searchMedicalPatients(false));
+    }
+
+    async function searchMedicalPatients(showValidation = true) {
       const input = document.getElementById('medical-search');
       const resultsCard = document.getElementById('medical-results-card');
       const tbody = document.getElementById('medical-results-tbody');
-      const detail = document.getElementById('medical-record-detail');
       const q = input?.value.trim() || '';
       if (q.length < 3) {
-        showToast('Escriba al menos 3 caracteres');
-        input?.focus();
+        if (showValidation) {
+          showToast('Escriba al menos 3 caracteres');
+          input?.focus();
+        }
         return;
       }
 
       resultsCard.style.display = 'block';
-      detail.innerHTML = '';
+      currentMedicalCedula = null;
+      currentMedicalData = null;
+      document.getElementById('medical-dossier-content').innerHTML = '';
+      closeModalIfPresent('modal-medical-dossier');
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">Buscando pacientes...</td></tr>';
       try {
         const res = await apiFetchAdmin(`/medical/search?q=${encodeURIComponent(q)}`);
@@ -4127,29 +4300,30 @@
     function openMedicalRecord(encodedCedula) {
       currentMedicalCedula = decodeURIComponent(String(encodedCedula));
       activeMedicalDossierTab = 'resumen';
+      document.getElementById('modal-medical-dossier').classList.add('open');
       loadMedicalRecord(currentMedicalCedula);
     }
 
     async function loadMedicalRecord(cedula = currentMedicalCedula) {
       if (!cedula) return;
       currentMedicalCedula = cedula;
-      const detail = document.getElementById('medical-record-detail');
-      detail.innerHTML = '<div class="table-card" style="padding:24px;text-align:center;color:var(--g400);margin-top:16px">Cargando expediente clinico...</div>';
+      const detail = document.getElementById('medical-dossier-content');
+      detail.innerHTML = '<div style="padding:36px;text-align:center;color:var(--g400)">Cargando expediente clinico...</div>';
       try {
         const res = await apiFetchAdmin(`/medical/records/${encodeURIComponent(cedula)}`);
         if (!res.ok) {
-          detail.innerHTML = `<div class="table-card" style="padding:24px;color:var(--red);margin-top:16px">${escapeMemberText(res.message || 'No se pudo abrir el expediente')}</div>`;
+          detail.innerHTML = `<div style="padding:36px;color:var(--red)">${escapeMemberText(res.message || 'No se pudo abrir el expediente')}</div>`;
           return;
         }
         currentMedicalData = res.data;
         renderMedicalRecord(res.data);
       } catch {
-        detail.innerHTML = '<div class="table-card" style="padding:24px;color:var(--red);margin-top:16px">No se pudo conectar con el servidor.</div>';
+        detail.innerHTML = '<div style="padding:36px;color:var(--red)">No se pudo conectar con el servidor.</div>';
       }
     }
 
     function renderMedicalRecord(data = {}) {
-      const detail = document.getElementById('medical-record-detail');
+      const detail = document.getElementById('medical-dossier-content');
       const patient = data.paciente || {};
       const record = data.expediente;
       const consultations = data.consultas || [];
@@ -4160,7 +4334,7 @@
         : (data.cuentaActiva ? 'Cuenta SAVET activa' : 'Cuenta SAVET desactivada');
 
       detail.innerHTML = `
-        <div class="table-card member-dossier">
+        <div class="member-dossier">
           <div class="member-dossier-header">
             <div>
               <div class="member-dossier-name">${escapeMemberText(memberFullName(patient))}</div>
