@@ -11,7 +11,7 @@ Servicio local esperado:
 
 ## 1. Requisitos
 
-- Windows Server con acceso a la red interna.
+- Windows 10 Pro con acceso a la red interna.
 - Node.js LTS instalado.
 - Acceso del servidor a SQL Server de la Hermandad.
 - Public Hostname de Cloudflare Tunnel:
@@ -32,6 +32,7 @@ Completar en `.env`:
 - `DB_HOST`
 - `DB_APP_NAME`
 - `DB_READ_NAME`
+- `DB_DISCOUNTS_NAME`
 - `DB_USER`
 - `DB_PASSWORD`
 - `JWT_SECRET`
@@ -39,10 +40,10 @@ Completar en `.env`:
 
 Notas:
 
-- `DB_USER` puede escribir en `dbSavetHermandad`, pero debe ser solo lectura sobre `SFA_Pensionado`.
+- `DB_USER` puede escribir en `dbSavetHermandad`, pero debe ser solo lectura sobre `SFA_Pensionado` y `SFA_PensionadoDescto`.
 - El sistema escribe y lee sus tablas propias `App_*` en `dbSavetHermandad`.
-- El sistema consulta la base oficial `SFA_Pensionado` solo con `SELECT`.
-- Si usan usuarios SQL separados, pueden configurar `DB_APP_USER` / `DB_APP_PASSWORD` para SAVET y `DB_READ_USER` / `DB_READ_PASSWORD` para la base oficial.
+- El sistema consulta las bases oficiales `SFA_Pensionado` y `SFA_PensionadoDescto` solo con `SELECT`.
+- Si usan usuarios SQL separados, pueden configurar `DB_APP_USER` / `DB_APP_PASSWORD` para SAVET, `DB_READ_USER` / `DB_READ_PASSWORD` para miembros y `DB_DISCOUNTS_USER` / `DB_DISCOUNTS_PASSWORD` para descuentos.
 - `PUBLIC_API_HOSTS=savet.veteranosrd.com` mantiene el panel admin fuera del acceso publico del tunel.
 
 ## 3. Instalacion
@@ -115,6 +116,11 @@ Esta version consulta directamente SQL Server:
 
 - `[Cooperativa].[Socio]`
 - `[Pensionado].[SocioPensionado]`
+- `[Pensionado].[Rango]`
+- `[Pensionado].[Institucion]`
+- `[dbo].[SocioDescuento]` en `SFA_PensionadoDescto`
+- `[dbo].[SocioDescuentoDetalle]` en `SFA_PensionadoDescto`
+- `[dbo].[ConceptoDescuento]` en `SFA_PensionadoDescto`
 
 La escritura de SAVET queda separada en:
 
@@ -123,6 +129,10 @@ La escritura de SAVET queda separada en:
 La lectura oficial de miembros queda en:
 
 - `SFA_Pensionado`
+
+La lectura oficial de descuentos de nomina queda en:
+
+- `SFA_PensionadoDescto`
 
 Si prefieren que SAVET use una API existente en lugar de SQL Server directo, enviar:
 

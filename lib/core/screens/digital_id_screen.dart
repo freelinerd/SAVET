@@ -242,6 +242,9 @@ class _DigitalIdScreenState extends ConsumerState<DigitalIdScreen> {
           if (user.noAfiliado != null) ...[
             _ProfileRow(icon: Icons.tag, label: 'No. de Afiliado', value: user.noAfiliado!),
             const Divider(height: 1)],
+          if (user.pensionNumero != null) ...[
+            _ProfileRow(icon: Icons.receipt_long, label: 'No. de Pension', value: user.pensionNumero!),
+            const Divider(height: 1)],
           if (user.telefono != null) ...[
             _ProfileRow(icon: Icons.phone, label: 'Teléfono', value: user.telefono!),
             const Divider(height: 1)],

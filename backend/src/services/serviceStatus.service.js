@@ -2,6 +2,11 @@ const { Op } = require('sequelize');
 const { findMemberByCedula } = require('./member.service');
 const AppServiceSubscription = require('../models/AppServiceSubscription');
 const { strip, format } = require('../utils/cedula');
+const {
+  findByCode,
+  getLatestPayrollDiscounts,
+  money: payrollMoney,
+} = require('./discount.service');
 
 const toNumber = (value) => {
   if (value === null || value === undefined || value === '') return null;
@@ -35,7 +40,7 @@ const maskAccount = (value) => {
 
 const cleanDetails = (details) => details.filter((d) => d.value !== null && d.value !== undefined && d.value !== '');
 
-const buildCooperativaService = (member) => ({
+const buildCooperativaService = (member, includeFinancial = true) => ({
   id: 'cooperativa',
   tipo: 'cooperativa',
   nombre: 'Cooperativa',
@@ -48,18 +53,24 @@ const buildCooperativaService = (member) => ({
   actualizadoEn: dateOnly(member?.fechaUltimoDescuento) || dateOnly(member?.fechaIngreso),
   balanceTitulo: null,
   balanceLabel: null,
-  montoTitulo: member?.ahorroMensual ? 'Ahorro mensual' : 'Aporte mensual',
-  montoLabel: money(member?.ahorroMensual) || money(member?.aporteMensual),
+  montoTitulo: includeFinancial
+    ? (member?.ahorroMensual ? 'Ahorro mensual' : 'Aporte mensual')
+    : null,
+  montoLabel: includeFinancial
+    ? (money(member?.ahorroMensual) || money(member?.aporteMensual))
+    : null,
   detalles: cleanDetails([
     { label: 'No. de afiliado', value: member?.noAfiliado },
     { label: 'Fecha de ingreso', value: dateOnly(member?.fechaIngreso) },
-    { label: 'Aporte mensual', value: money(member?.aporteMensual) },
-    { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
+    ...(includeFinancial ? [
+      { label: 'Aporte mensual', value: money(member?.aporteMensual) },
+      { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
+    ] : []),
   ]),
   mensajeAyuda: 'Si algun dato no luce correcto, contacte a la Hermandad para validarlo.',
 });
 
-const buildPensionService = (member) => ({
+const buildPensionService = (member, includeFinancial = true) => ({
   id: 'pension',
   tipo: 'pension',
   nombre: 'Pension',
@@ -72,17 +83,68 @@ const buildPensionService = (member) => ({
   actualizadoEn: dateOnly(member?.fechaUltimoDescuento),
   balanceTitulo: null,
   balanceLabel: null,
-  montoTitulo: 'Pension mensual',
-  montoLabel: money(member?.sueldo),
+  montoTitulo: includeFinancial ? 'Pension mensual' : null,
+  montoLabel: includeFinancial ? money(member?.sueldo) : null,
   detalles: cleanDetails([
     { label: 'No. de pension', value: member?.pensionNumero },
     { label: 'Codigo de pension', value: member?.codigoPension },
-    { label: 'Cuenta de deposito', value: maskAccount(member?.cuentaTransferencia) },
-    { label: 'Primer descuento', value: dateOnly(member?.fechaPrimerDescuento) },
-    { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
+    ...(includeFinancial ? [
+      { label: 'Cuenta de deposito', value: maskAccount(member?.cuentaTransferencia) },
+      { label: 'Primer descuento', value: dateOnly(member?.fechaPrimerDescuento) },
+      { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
+    ] : []),
   ]),
   mensajeAyuda: 'La cuenta se muestra protegida por seguridad.',
 });
+
+const buildPayrollSummaryService = (payroll) => ({
+  id: 'nomina_descuentos',
+  tipo: 'nomina',
+  nombre: 'Descuentos de nomina',
+  estado: payroll.ambiguo ? 'por_confirmar' : 'activo',
+  estadoLabel: payroll.ambiguo ? 'Requiere validacion' : 'Consultados',
+  resumen: payroll.ambiguo
+    ? payroll.aviso
+    : `Periodo ${payroll.periodoLabel || payroll.periodo}`,
+  prioridad: payroll.ambiguo ? 'media' : 'normal',
+  actualizadoEn: null,
+  balanceTitulo: null,
+  balanceLabel: null,
+  montoTitulo: payroll.ambiguo ? null : 'Total descontado',
+  montoLabel: payroll.ambiguo ? null : payrollMoney(payroll.totalDescuentos),
+  detalles: payroll.ambiguo ? [] : cleanDetails([
+    { label: 'Periodo', value: payroll.periodoLabel || payroll.periodo },
+    { label: 'Sueldo bruto', value: payrollMoney(payroll.sueldoBruto) },
+    { label: 'Total descuentos', value: payrollMoney(payroll.totalDescuentos) },
+    { label: 'Sueldo neto', value: payrollMoney(payroll.sueldoNeto) },
+  ]),
+  mensajeAyuda: payroll.aviso,
+});
+
+const buildPayrollSignalService = (payroll, code, config) => {
+  const detail = findByCode(payroll.detalles || [], code);
+  if (!detail) return null;
+
+  return {
+    id: config.id,
+    tipo: config.tipo,
+    nombre: config.nombre,
+    estado: 'activo',
+    estadoLabel: 'Registrado',
+    resumen: config.resumen,
+    prioridad: 'normal',
+    actualizadoEn: null,
+    balanceTitulo: null,
+    balanceLabel: null,
+    montoTitulo: 'Descuento mensual',
+    montoLabel: detail.montoLabel,
+    detalles: cleanDetails([
+      { label: 'Periodo', value: payroll.periodoLabel || payroll.periodo },
+      { label: 'Concepto oficial', value: detail.concepto },
+    ]),
+    mensajeAyuda: config.mensajeAyuda,
+  };
+};
 
 const serviceLabel = (estado) => {
   const labels = {
@@ -134,7 +196,14 @@ const buildAdditionalService = (row) => {
   };
 };
 
-const getMyServiceStatus = async (cedula) => {
+const getMyServiceStatus = async (cedula, options = {}) => {
+  const visibility = {
+    includePension: true,
+    includeFinancial: true,
+    includeDiscounts: true,
+    includeServices: true,
+    ...options,
+  };
   const cedulaLimpia = strip(cedula);
   const member = await findMemberByCedula(cedulaLimpia);
 
@@ -142,17 +211,49 @@ const getMyServiceStatus = async (cedula) => {
     throw { statusCode: 404, message: 'No encontramos su perfil en la Hermandad.' };
   }
 
-  const additional = await AppServiceSubscription.findAll({
-    where: {
-      cedula: { [Op.in]: [cedulaLimpia, format(cedulaLimpia)] },
-      visibleMobile: true,
-    },
-    order: [['nombreServicio', 'ASC']],
-  });
+  const [additional, payroll] = await Promise.all([
+    visibility.includeServices
+      ? AppServiceSubscription.findAll({
+        where: {
+          cedula: { [Op.in]: [cedulaLimpia, format(cedulaLimpia)] },
+          visibleMobile: true,
+        },
+        order: [['nombreServicio', 'ASC']],
+      })
+      : Promise.resolve([]),
+    visibility.includeDiscounts
+      ? getLatestPayrollDiscounts(member.cedulaDescuentos || cedulaLimpia)
+      : Promise.resolve(null),
+  ]);
+
+  const payrollCards = payroll?.disponible || payroll?.ambiguo
+    ? [
+      buildPayrollSummaryService(payroll),
+      ...(payroll?.disponible
+        ? [
+          buildPayrollSignalService(payroll, 'H56', {
+            id: 'prestamo_nomina',
+            tipo: 'prestamo',
+            nombre: 'Prestamo',
+            resumen: 'Descuento registrado en la nomina oficial.',
+            mensajeAyuda: 'Este valor representa el descuento mensual, no el balance pendiente.',
+          }),
+          buildPayrollSignalService(payroll, 'H60', {
+            id: 'plan_funerario_nomina',
+            tipo: 'plan_funerario',
+            nombre: 'Plan funerario',
+            resumen: 'Descuento registrado en la nomina oficial.',
+            mensajeAyuda: 'Para confirmar cobertura y beneficiarios, contacte a la Hermandad.',
+          }),
+        ].filter(Boolean)
+        : []),
+    ]
+    : [];
 
   const servicios = [
-    buildCooperativaService(member),
-    buildPensionService(member),
+    ...(visibility.includeServices ? [buildCooperativaService(member, visibility.includeFinancial)] : []),
+    ...(visibility.includePension ? [buildPensionService(member, visibility.includeFinancial)] : []),
+    ...payrollCards,
     ...additional.map(buildAdditionalService),
   ];
 
@@ -164,6 +265,8 @@ const getMyServiceStatus = async (cedula) => {
       noAfiliado: member.noAfiliado || null,
     },
     actualizadoEn: new Date().toISOString(),
+    periodoNomina: payroll?.periodoLabel || null,
+    descuentos: payroll,
     servicios,
     aviso: 'Estos datos son informativos. Para una certificacion oficial contacte a la Hermandad.',
   };

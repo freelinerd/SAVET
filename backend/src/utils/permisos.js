@@ -32,6 +32,8 @@ const PERMISOS = {
   // Miembros
   VER_MIEMBROS:          'ver_miembros',
   VER_SERVICIOS_MIEMBROS:'ver_servicios_miembros',
+  VER_PENSION_MIEMBROS:  'ver_pension_miembros',
+  VER_DESCUENTOS_MIEMBROS:'ver_descuentos_miembros',
   VER_DATOS_FINANCIEROS_MIEMBROS: 'ver_datos_financieros_miembros',
   GESTIONAR_ACCESOS:     'gestionar_accesos',
   EDITAR_MIEMBROS:       'editar_miembros',
@@ -110,6 +112,8 @@ const ROLES = {
       PERMISOS.GESTIONAR_SOLICITUDES,
       PERMISOS.VER_MIEMBROS,
       PERMISOS.VER_SERVICIOS_MIEMBROS,
+      PERMISOS.VER_PENSION_MIEMBROS,
+      PERMISOS.VER_DESCUENTOS_MIEMBROS,
       PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS,
     ],
     departamento: 'Beneficios y Pagos',

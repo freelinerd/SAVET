@@ -65,22 +65,27 @@ const canDelegateAdminScope = (req, rol, departamento) =>
     (departamento || null) === (req.adminData.departamento || null)
   );
 
-const publicMemberProfile = (member) => ({
-  id: member.id,
-  cedula: format(member.cedula),
-  noAfiliado: member.noAfiliado || null,
-  nombre: member.nombre || '',
-  apellido: member.apellido || '',
-  telefono: member.telefono || null,
-  telefono2: member.telefono2 || null,
-  email: member.email || null,
-  rango: member.rango || null,
-  institucionOrigen: member.institucion || member.institucionOrigen || null,
-  pensionNumero: member.pensionNumero || null,
-  codigoPension: member.codigoPension || null,
-  fechaIngreso: member.fechaIngreso || null,
-  fechaNacimiento: member.fechaNacimiento || null,
-});
+const publicMemberProfile = (member, options = {}) => {
+  const { includePension = false } = options;
+  return {
+    id: member.id,
+    cedula: format(member.cedula),
+    noAfiliado: member.noAfiliado || null,
+    nombre: member.nombre || '',
+    apellido: member.apellido || '',
+    telefono: member.telefono || null,
+    telefono2: member.telefono2 || null,
+    email: member.email || null,
+    rango: member.rango || null,
+    institucionOrigen: member.institucion || member.institucionOrigen || null,
+    ...(includePension ? {
+      pensionNumero: member.pensionNumero || null,
+      codigoPension: member.codigoPension || null,
+    } : {}),
+    fechaIngreso: member.fechaIngreso || null,
+    fechaNacimiento: member.fechaNacimiento || null,
+  };
+};
 
 const authProfile = (auth) => {
   if (!auth) return {};
@@ -96,8 +101,9 @@ const profileFromRequest = (payload = {}) =>
     return profile;
   }, {});
 
-const mergedAccessProfile = (auth, member = null) => {
-  const official = member ? publicMemberProfile(member) : {};
+const mergedAccessProfile = (auth, member = null, options = {}) => {
+  const { includePension = false } = options;
+  const official = member ? publicMemberProfile(member, options) : {};
   const local = authProfile(auth);
   return {
     id: official.id || null,
@@ -110,8 +116,10 @@ const mergedAccessProfile = (auth, member = null) => {
     email: official.email || local.email || null,
     rango: official.rango || local.rango || null,
     institucionOrigen: official.institucionOrigen || local.institucionOrigen || null,
-    pensionNumero: official.pensionNumero || local.pensionNumero || null,
-    codigoPension: official.codigoPension || local.codigoPension || null,
+    ...(includePension ? {
+      pensionNumero: official.pensionNumero || local.pensionNumero || null,
+      codigoPension: official.codigoPension || local.codigoPension || null,
+    } : {}),
     fechaIngreso: official.fechaIngreso || local.fechaIngreso || null,
     fechaNacimiento: official.fechaNacimiento || local.fechaNacimiento || null,
     enHermandad: member !== null,
@@ -646,7 +654,7 @@ router.get('/members/search',
     const { q } = req.query;
     if (!q || q.length < 3) return R.badRequest(res, 'Escriba al menos 3 caracteres');
     const members = await memberService.searchMembers(q);
-    return R.ok(res, { members: members.map(publicMemberProfile), total: members.length });
+    return R.ok(res, { members: members.map(member => publicMemberProfile(member)), total: members.length });
   } catch (err) { next(err); }
   }
 );
@@ -658,10 +666,13 @@ router.get('/members/:cedula',
     if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
     const member = await memberService.findMemberByCedula(req.params.cedula);
     const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
-    const memberProfile = member ? publicMemberProfile(member) : null;
+    const profileOptions = {
+      includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+    };
+    const memberProfile = member ? publicMemberProfile(member, profileOptions) : null;
     return R.ok(res, {
       member: memberProfile,
-      profile: auth ? mergedAccessProfile(auth, member) : memberProfile,
+      profile: auth ? mergedAccessProfile(auth, member, profileOptions) : memberProfile,
       enHermandad: member !== null,
       tieneAccesoApp: auth !== null,
       rolApp: auth?.rol || null,
@@ -678,6 +689,8 @@ router.get('/members/:cedula/dossier',
       if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
       const dossier = await memberDossier.getMemberDossier(req.params.cedula, {
         servicios: req.admin.tienePermiso(PERMISOS.VER_SERVICIOS_MIEMBROS),
+        pension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+        descuentos: req.admin.tienePermiso(PERMISOS.VER_DESCUENTOS_MIEMBROS),
         datosFinancieros: req.admin.tienePermiso(PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS),
         solicitudes: req.admin.tienePermiso(PERMISOS.VER_SOLICITUDES),
         solicitudesDepartamento: req.admin.rol === 'superadmin' ? null : req.adminData.departamento,
@@ -696,6 +709,24 @@ router.get('/members/:cedula/dossier',
           tieneAccesoApp: dossier.tieneAccesoApp,
         },
       });
+      if (
+        dossier.visibilidad.pension
+        || dossier.visibilidad.descuentos
+        || dossier.visibilidad.datosFinancieros
+      ) {
+        await logAdminAction(req, {
+          accion: 'miembro.consultar_finanzas',
+          entidad: 'MiembroHermandad',
+          entidadId: dossier.miembro?.id || strip(req.params.cedula),
+          descripcion: `Consulto datos protegidos de miembro ${format(req.params.cedula)}`,
+          metadata: {
+            cedula: dossier.cedula,
+            pension: dossier.visibilidad.pension,
+            descuentos: dossier.visibilidad.descuentos,
+            datosFinancieros: dossier.visibilidad.datosFinancieros,
+          },
+        });
+      }
       return R.ok(res, { dossier });
     } catch (err) { next(err); }
   }
@@ -730,7 +761,9 @@ router.post('/members/:cedula/grant-access',
         ...profilePayload,
         origenRegistro: member ? 'hermandad' : 'manual',
       });
-      const memberProfile = mergedAccessProfile(auth, member);
+      const memberProfile = mergedAccessProfile(auth, member, {
+        includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+      });
 
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_creado', {
         cedula: format(auth.cedula),
@@ -772,7 +805,9 @@ router.get('/app-users',
       const auths = await AppAuth.findAll({ order: [['cedula', 'ASC']] });
       const users = await Promise.all(auths.map(async (a) => {
         const member = await memberService.findMemberByCedula(a.cedula);
-        const profile = mergedAccessProfile(a, member);
+        const profile = mergedAccessProfile(a, member, {
+          includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+        });
         return {
           id: a.id,
           cedula: format(a.cedula),
@@ -807,7 +842,9 @@ router.put('/app-users/:cedula',
       await auth.save();
 
       const member = await memberService.findMemberByCedula(auth.cedula);
-      const profile = mergedAccessProfile(auth, member);
+      const profile = mergedAccessProfile(auth, member, {
+        includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+      });
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
         cedula: format(auth.cedula),
         accion: 'perfil_actualizado',
@@ -868,7 +905,9 @@ router.patch('/app-users/:cedula/reset-pin',
       auth.pinHash = nuevoPin;
       await auth.save();
       const member = await memberService.findMemberByCedula(auth.cedula);
-      const memberProfile = mergedAccessProfile(auth, member);
+      const memberProfile = mergedAccessProfile(auth, member, {
+        includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
+      });
       emitAreaUpdate(req, 'usuarios_app', 'usuario_app_actualizado', {
         cedula: format(auth.cedula),
         accion: 'pin_actualizado',

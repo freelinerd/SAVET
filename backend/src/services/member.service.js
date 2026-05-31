@@ -23,6 +23,8 @@ const findMemberByCedulaDev = async (cedula) => {
        id, cedula, "noAfiliado", nombre, apellido,
        telefono, email, "pensionNumero", "codigoPension",
        "cuentaTransferencia", rango, institucion,
+       NULL AS "cedulaDescuentos",
+       institucion AS "institucionOrigen",
        NULL AS "fechaIngreso",
        NULL AS "fechaNacimiento",
        NULL AS "telefono2",
@@ -80,10 +82,16 @@ const findMemberByCedulaProd = async (cedula) => {
        sp.AporteMensual         AS "aporteMensual",
        sp.FechaPrimerDescuento  AS "fechaPrimerDescuento",
        sp.FechaUltimoDescuento  AS "fechaUltimoDescuento",
-       sp.InstitucionID         AS institucion,
-       sp.RangoID               AS rango
+       sp.CedulaDescuentos      AS "cedulaDescuentos",
+       i.Descripcion            AS institucion,
+       i.Descripcion            AS "institucionOrigen",
+       r.Descripcion            AS rango,
+       sp.InstitucionID         AS "institucionId",
+       sp.RangoID               AS "rangoId"
      FROM [Cooperativa].[Socio] s
      INNER JOIN [Pensionado].[SocioPensionado] sp ON s.SocioID = sp.SocioID
+     LEFT JOIN [Pensionado].[Institucion] i ON i.InstitucionID = sp.InstitucionID
+     LEFT JOIN [Pensionado].[Rango] r ON r.RangoID = sp.RangoID
      WHERE (
           s.Cedula11Digitos = :cedula11
        OR s.CedulaDigitos   = :cedulaDigitos

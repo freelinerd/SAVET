@@ -16,8 +16,9 @@ const maskAccount = (value) => {
   return `Terminada en ${raw.slice(-4)}`;
 };
 
-const officialProfile = (member, canViewFinancialData = false) => {
+const officialProfile = (member, options = {}) => {
   if (!member) return null;
+  const { canViewPension = false, canViewFinancialData = false } = options;
   const profile = {
     id: member.id,
     cedula: format(member.cedula),
@@ -32,9 +33,11 @@ const officialProfile = (member, canViewFinancialData = false) => {
     direccion: member.direccion || null,
     institucionOrigen: member.institucionOrigen || member.institucion || null,
     rango: member.rango || null,
-    pensionNumero: member.pensionNumero || null,
-    codigoPension: member.codigoPension || null,
   };
+  if (canViewPension) {
+    profile.pensionNumero = member.pensionNumero || null;
+    profile.codigoPension = member.codigoPension || null;
+  }
   if (!canViewFinancialData) return profile;
   return {
     ...profile,
@@ -47,8 +50,9 @@ const officialProfile = (member, canViewFinancialData = false) => {
   };
 };
 
-const digitalAccount = (auth) => {
+const digitalAccount = (auth, options = {}) => {
   if (!auth) return null;
+  const { canViewPension = false } = options;
   return {
     id: auth.id,
     cedula: format(auth.cedula),
@@ -67,8 +71,10 @@ const digitalAccount = (auth) => {
       noAfiliado: auth.noAfiliado || null,
       rango: auth.rango || null,
       institucionOrigen: auth.institucionOrigen || null,
-      pensionNumero: auth.pensionNumero || null,
-      codigoPension: auth.codigoPension || null,
+      ...(canViewPension ? {
+        pensionNumero: auth.pensionNumero || null,
+        codigoPension: auth.codigoPension || null,
+      } : {}),
     },
   };
 };
@@ -171,9 +177,19 @@ const getMemberDossier = async (cedula, visibility = {}) => {
       where: { cedula: cedulaLimpia },
       order: [['created_at', 'DESC']],
     }) : Promise.resolve([]),
-    member && canView('servicios')
-      ? serviceStatus.getMyServiceStatus(cedulaLimpia)
-      : Promise.resolve({ servicios: [], actualizadoEn: new Date().toISOString() }),
+    member && (
+      canView('servicios')
+      || canView('pension')
+      || canView('descuentos')
+      || canView('datosFinancieros')
+    )
+      ? serviceStatus.getMyServiceStatus(cedulaLimpia, {
+        includeServices: canView('servicios'),
+        includePension: canView('pension'),
+        includeDiscounts: canView('descuentos'),
+        includeFinancial: canView('datosFinancieros'),
+      })
+      : Promise.resolve({ servicios: [], descuentos: null, actualizadoEn: new Date().toISOString() }),
   ]);
 
   return {
@@ -185,15 +201,21 @@ const getMemberDossier = async (cedula, visibility = {}) => {
     consultadoEn: new Date().toISOString(),
     visibilidad: {
       servicios: canView('servicios'),
+      pension: canView('pension'),
+      descuentos: canView('descuentos'),
       datosFinancieros: canView('datosFinancieros'),
       solicitudes: canView('solicitudes'),
       emergencias: canView('emergencias'),
       telemedicina: canView('telemedicina'),
       registros: canView('registros'),
     },
-    miembro: officialProfile(member, canView('datosFinancieros')),
-    cuentaDigital: digitalAccount(auth),
+    miembro: officialProfile(member, {
+      canViewPension: canView('pension'),
+      canViewFinancialData: canView('datosFinancieros'),
+    }),
+    cuentaDigital: digitalAccount(auth, { canViewPension: canView('pension') }),
     servicios: servicios.servicios || [],
+    descuentos: servicios.descuentos || null,
     actividad: {
       solicitudes: solicitudes.map(requestRecord),
       emergencias: emergencias.map(emergencyRecord),
@@ -206,6 +228,7 @@ const getMemberDossier = async (cedula, visibility = {}) => {
       telemedicina: telemedicina.length,
       registros: registros.length,
       servicios: (servicios.servicios || []).length,
+      descuentos: servicios.descuentos?.detalles?.length || 0,
     },
   };
 };

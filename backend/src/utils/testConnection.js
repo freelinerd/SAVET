@@ -1,77 +1,77 @@
 /**
- * Verifica la conexión y las tablas antes de arrancar.
- * Uso: node src/utils/testConnection.js
+ * Verifica las conexiones y las tablas principales antes de arrancar.
+ * Uso: npm run test:db
  */
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
-const { sequelize, hermandadSequelize, connectDB } = require('../config/database');
+const {
+  hermandadSequelize,
+  discountsSequelize,
+  connectDB,
+} = require('../config/database');
 const { QueryTypes } = require('sequelize');
 
 const IS_DEV = process.env.DEV_MODE === 'true';
 
+async function countRows(connection, sql, label) {
+  try {
+    const [{ total }] = await connection.query(sql, { type: QueryTypes.SELECT });
+    console.log(`OK   ${label.padEnd(32)} -> ${Number(total).toLocaleString()} registros`);
+  } catch (err) {
+    console.error(`FAIL ${label.padEnd(32)} -> ${err.message}`);
+  }
+}
+
 async function test() {
-  console.log(`\n🔍  Verificando conexión...`);
-  console.log(`    Modo: ${IS_DEV ? 'PostgreSQL (Neon) — DEV' : 'SQL Server (Hermandad) — PROD'}\n`);
+  console.log('\nVerificando conexiones...');
+  console.log(`Modo: ${IS_DEV ? 'PostgreSQL DEV' : 'SQL Server PROD'}\n`);
 
   await connectDB();
   console.log('');
 
   if (IS_DEV) {
-    // Verificar PostgreSQL
-    try {
-      const [{ total }] = await hermandadSequelize.query(
-        `SELECT COUNT(*) AS total FROM test_miembros`,
-        { type: QueryTypes.SELECT }
-      );
-      console.log(`✅  test_miembros        → ${total} miembros de prueba`);
-    } catch {
-      console.log(`⚠️   test_miembros        → No existe aún. Corre: npm run seed`);
-    }
-
-    try {
-      const [{ total }] = await hermandadSequelize.query(
-        `SELECT COUNT(*) AS total FROM "App_Auth"`,
-        { type: QueryTypes.SELECT }
-      );
-      console.log(`✅  App_Auth             → ${total} usuarios con acceso`);
-    } catch {
-      console.log(`⚠️   App_Auth             → No existe aún. Corre: npm run sync && npm run seed`);
-    }
-
+    await countRows(
+      hermandadSequelize,
+      'SELECT COUNT(*) AS total FROM test_miembros',
+      'test_miembros',
+    );
+    await countRows(
+      hermandadSequelize,
+      'SELECT COUNT(*) AS total FROM "App_Auth"',
+      'App_Auth',
+    );
   } else {
-    // Verificar SQL Server
-    try {
-      const [{ total }] = await hermandadSequelize.query(
-        `SELECT COUNT(*) AS total FROM [Cooperativa].[Socio]`,
-        { type: QueryTypes.SELECT }
-      );
-      console.log(`✅  Cooperativa.Socio           → ${Number(total).toLocaleString()} registros`);
-    } catch (e) {
-      console.error(`❌  Cooperativa.Socio           → ${e.message}`);
-    }
+    await countRows(
+      hermandadSequelize,
+      'SELECT COUNT(*) AS total FROM [Cooperativa].[Socio]',
+      'Cooperativa.Socio',
+    );
+    await countRows(
+      hermandadSequelize,
+      'SELECT COUNT(*) AS total FROM [Pensionado].[SocioPensionado]',
+      'Pensionado.SocioPensionado',
+    );
 
     try {
-      const [{ total }] = await hermandadSequelize.query(
-        `SELECT COUNT(*) AS total FROM [Pensionado].[SocioPensionado]`,
-        { type: QueryTypes.SELECT }
+      const [{ total, ultimoPeriodo }] = await discountsSequelize.query(
+        `SELECT COUNT_BIG(*) AS total, MAX([Periodo]) AS ultimoPeriodo
+         FROM [dbo].[SocioDescuentoDetalle]`,
+        { type: QueryTypes.SELECT },
       );
-      console.log(`✅  Pensionado.SocioPensionado   → ${Number(total).toLocaleString()} registros`);
-    } catch (e) {
-      console.error(`❌  Pensionado.SocioPensionado  → ${e.message}`);
+      console.log(`OK   ${'dbo.SocioDescuentoDetalle'.padEnd(32)} -> ${Number(total).toLocaleString()} registros; ultimo periodo ${ultimoPeriodo || '-'}`);
+    } catch (err) {
+      console.error(`FAIL ${'dbo.SocioDescuentoDetalle'.padEnd(32)} -> ${err.message}`);
     }
   }
 
-  console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('Próximos pasos:');
-  console.log('  npm run sync    → crea tablas App_*');
-  console.log('  npm run seed    → carga datos iniciales');
-  console.log('  npm run dev     → arranca el servidor');
-  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
-
+  console.log('\nProximos pasos:');
+  console.log('  npm run sync    -> crea tablas App_*');
+  console.log('  npm run seed    -> carga datos iniciales');
+  console.log('  npm run start   -> arranca el servidor\n');
   process.exit(0);
 }
 
-test().catch(err => {
-  console.error('\n❌  Error:', err.message);
-  console.error('\n    Verifica las variables de base de datos en .env\n');
+test().catch((err) => {
+  console.error(`\nError: ${err.message}`);
+  console.error('Verifica las variables de base de datos en .env\n');
   process.exit(1);
 });

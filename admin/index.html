@@ -3565,6 +3565,8 @@
           <div id="member-dossier-tabs">
             <div class="dossier-tabs" role="tablist" aria-label="Secciones de la ficha del miembro">
               <button class="dossier-tab active" role="tab" aria-selected="true" data-tab="perfil" onclick="switchDossierTab('member-dossier-tabs','perfil',this)">&#128100; Perfil</button>
+              ${visibility.pension || visibility.datosFinancieros ? `<button class="dossier-tab" role="tab" aria-selected="false" data-tab="pension" onclick="switchDossierTab('member-dossier-tabs','pension',this)">&#128176; Pension</button>` : ''}
+              ${visibility.descuentos ? `<button class="dossier-tab" role="tab" aria-selected="false" data-tab="descuentos" onclick="switchDossierTab('member-dossier-tabs','descuentos',this)">&#128203; Descuentos <span class="dossier-tab-count">${escapeMemberText(data.resumen?.descuentos ?? 0)}</span></button>` : ''}
               ${visibility.servicios ? `<button class="dossier-tab" role="tab" aria-selected="false" data-tab="servicios" onclick="switchDossierTab('member-dossier-tabs','servicios',this)">&#128179; Servicios <span class="dossier-tab-count">${escapeMemberText(data.resumen?.servicios ?? 0)}</span></button>` : ''}
               <button class="dossier-tab" role="tab" aria-selected="false" data-tab="cuenta" onclick="switchDossierTab('member-dossier-tabs','cuenta',this)">&#128241; Cuenta SAVET</button>
               ${canViewActivity ? '<button class="dossier-tab" role="tab" aria-selected="false" data-tab="actividad" onclick="switchDossierTab(\'member-dossier-tabs\',\'actividad\',this)">&#128202; Actividad</button>' : ''}
@@ -3594,15 +3596,22 @@
               </section>
 
               <section class="member-section">
-                <div class="member-section-title">&#128196; Pension</div>
+                <div class="member-section-title">&#127963; Datos institucionales</div>
                 <div class="member-info-grid">
                   ${dossierInfoBox('Institucion', member.institucionOrigen)}
                   ${dossierInfoBox('Rango', member.rango)}
+                </div>
+              </section>
+            </div>
+
+            ${visibility.pension || visibility.datosFinancieros ? `<div class="dossier-tab-panel" role="tabpanel" data-panel="pension">
+              <section class="member-section">
+                <div class="member-section-title">&#128176; Pension</div>
+                <div class="member-info-grid">
                   ${dossierInfoBox('No. pension', member.pensionNumero)}
                   ${dossierInfoBox('Codigo pension', member.codigoPension)}
                 </div>
               </section>
-
               ${visibility.datosFinancieros ? `<section class="member-section">
                 <div class="member-section-title">&#128179; Datos financieros autorizados</div>
                 <div class="member-info-grid">
@@ -3614,7 +3623,14 @@
                   ${dossierInfoBox('Ultimo descuento', dossierDate(member.fechaUltimoDescuento))}
                 </div>
               </section>` : ''}
-            </div>
+            </div>` : ''}
+
+            ${visibility.descuentos ? `<div class="dossier-tab-panel" role="tabpanel" data-panel="descuentos">
+              <section class="member-section">
+                <div class="member-section-title">&#128203; Descuentos de nomina oficial</div>
+                ${renderDossierDiscounts(data.descuentos)}
+              </section>
+            </div>` : ''}
 
             ${visibility.servicios ? `<div class="dossier-tab-panel" role="tabpanel" data-panel="servicios">
               <section class="member-section">
@@ -3679,6 +3695,7 @@
     function switchDossierTab(containerId, tabName, trigger) {
       const container = document.getElementById(containerId);
       if (!container) return;
+      if (!container.querySelector(`.dossier-tab-panel[data-panel="${tabName}"]`)) tabName = 'perfil';
       if (containerId === 'member-dossier-tabs') activeMemberDossierTab = tabName;
       if (containerId === 'medical-dossier-tabs') activeMedicalDossierTab = tabName;
       container.querySelectorAll('.dossier-tab').forEach(tab => {
@@ -3741,6 +3758,33 @@
           ${details}
         </div>`;
       }).join('')}</div>`;
+    }
+
+    function renderDossierDiscounts(discounts) {
+      if (!discounts) return '<div class="member-activity-empty">No hay descuentos disponibles para mostrar.</div>';
+      if (discounts.ambiguo) {
+        return `<div class="clinical-note">${escapeMemberText(discounts.aviso || 'La Hermandad debe validar este registro antes de mostrar montos.')}</div>`;
+      }
+      if (!discounts.disponible || !(discounts.detalles || []).length) {
+        return `<div class="member-activity-empty">${escapeMemberText(discounts.aviso || 'No hay descuentos para el ultimo periodo disponible.')}</div>`;
+      }
+      return `
+        <div class="clinical-note">Periodo consultado: <strong>${escapeMemberText(discounts.periodoLabel || discounts.periodo || '-')}</strong>. ${escapeMemberText(discounts.aviso || '')}</div>
+        <div class="member-info-grid" style="margin-top:12px">
+          ${dossierInfoBox('Sueldo bruto', dossierMoney(discounts.sueldoBruto))}
+          ${dossierInfoBox('Total descuentos', dossierMoney(discounts.totalDescuentos))}
+          ${dossierInfoBox('Sueldo neto', dossierMoney(discounts.sueldoNeto))}
+        </div>
+        <div class="table-card" style="margin-top:14px">
+          <table>
+            <thead><tr><th>Codigo</th><th>Concepto</th><th>Monto</th></tr></thead>
+            <tbody>${discounts.detalles.map(item => `<tr>
+              <td>${escapeMemberText(item.codigo || '-')}</td>
+              <td>${escapeMemberText(item.concepto || 'Descuento')}</td>
+              <td>${escapeMemberText(item.montoLabel || dossierMoney(item.monto) || '-')}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>`;
     }
 
     function renderDossierActivity(activity) {
@@ -4175,7 +4219,7 @@
     async function restoreSession() {
       if (!token) return;
       if (token === 'DEMO_TOKEN') {
-        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['ver_admins', 'gestionar_admins', 'gestionar_permisos', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'ver_servicios_miembros', 'ver_datos_financieros_miembros', 'gestionar_accesos', 'editar_miembros', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'ver_expedientes_medicos', 'editar_expedientes_medicos', 'registrar_consultas_medicas', 'gestionar_categorias', 'ver_logs'] };
+        currentUser = { nombre: 'Admin', apellido: 'Sistema', rol: 'superadmin', permisosEfectivos: ['ver_admins', 'gestionar_admins', 'gestionar_permisos', 'ver_solicitudes', 'gestionar_solicitudes', 'ver_miembros', 'ver_servicios_miembros', 'ver_pension_miembros', 'ver_descuentos_miembros', 'ver_datos_financieros_miembros', 'gestionar_accesos', 'editar_miembros', 'ver_registros', 'aprobar_registros', 'ver_emergencias', 'resolver_emergencias', 'ver_telemedicina', 'gestionar_telemedicina', 'ver_expedientes_medicos', 'editar_expedientes_medicos', 'registrar_consultas_medicas', 'gestionar_categorias', 'ver_logs'] };
         enterApp();
         return;
       }
@@ -4692,7 +4736,7 @@
     // AUTO-LOGOUT POR INACTIVIDAD (SEGURIDAD)
     // ----------------------------------------------------------------
     let inactivityTimer;
-    const MINUTOS_INACTIVIDAD = 15; // Tiempo límite
+    const MINUTOS_INACTIVIDAD = 5; // Tiempo límite
     const TIME_LIMIT = MINUTOS_INACTIVIDAD * 60 * 1000; // Convertido a milisegundos
 
     function resetInactivityTimer() {

@@ -17,12 +17,13 @@ class PaymentHistoryScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primaryNavy,
-        title: const Text('Mis Servicios', style: AppStyles.screenTitle),
+        title: const Text('Consulta de estados', style: AppStyles.screenTitle),
       ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            await ref.refresh(serviceStatusProvider.future);
+            ref.invalidate(serviceStatusProvider);
+            await ref.read(serviceStatusProvider.future);
           },
           color: AppColors.primaryNavy,
           child: status.when(
@@ -71,6 +72,10 @@ class _ServicesContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (summary.periodoNomina != null) ...[
+          _PayrollPeriod(period: summary.periodoNomina!),
+          const SizedBox(height: 16),
+        ],
         if (summary.servicios.isEmpty)
           const _EmptyServices()
         else
@@ -91,6 +96,45 @@ class _ServicesContent extends StatelessWidget {
   }
 }
 
+class _PayrollPeriod extends StatelessWidget {
+  final String period;
+
+  const _PayrollPeriod({required this.period});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.navyLight,
+        borderRadius: BorderRadius.circular(10),
+        border:
+            Border.all(color: AppColors.primaryNavy.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.calendar_month_rounded,
+            color: AppColors.primaryNavy,
+            size: 30,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Nomina consultada: $period',
+              style: const TextStyle(
+                color: AppColors.primaryNavy,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ServiceCard extends StatelessWidget {
   final MemberServiceStatus service;
 
@@ -101,7 +145,8 @@ class _ServiceCard extends StatelessWidget {
     final colors = _colorsFor(service);
     final hasBalance =
         service.balanceLabel != null && service.balanceLabel!.isNotEmpty;
-    final hasAmount = service.montoLabel != null && service.montoLabel!.isNotEmpty;
+    final hasAmount =
+        service.montoLabel != null && service.montoLabel!.isNotEmpty;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -267,7 +312,7 @@ class _MoneyBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: strong
-              ? AppColors.primaryNavy.withOpacity(0.18)
+              ? AppColors.primaryNavy.withValues(alpha: 0.18)
               : AppColors.grey100,
         ),
       ),
@@ -486,6 +531,8 @@ IconData _iconFor(String tipo) {
   final t = tipo.toLowerCase();
   if (t.contains('coop')) return Icons.account_balance_rounded;
   if (t.contains('pension')) return Icons.payments_rounded;
+  if (t.contains('nomina')) return Icons.receipt_long_rounded;
+  if (t.contains('prestamo')) return Icons.request_quote_rounded;
   if (t.contains('funer')) return Icons.volunteer_activism_rounded;
   if (t.contains('seguro')) return Icons.health_and_safety_rounded;
   return Icons.verified_rounded;

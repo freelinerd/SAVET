@@ -12,6 +12,13 @@ const generateToken = (auth) => jwt.sign(
 const firstValue = (...values) =>
   values.find(v => v !== undefined && v !== null && v !== '') || null;
 
+const maskAccount = (value) => {
+  if (!value) return null;
+  const raw = String(value).replace(/\s/g, '');
+  if (raw.length <= 4) return raw;
+  return `Terminada en ${raw.slice(-4)}`;
+};
+
 /**
  * Login:
  * 1. Normaliza la cedula.
@@ -77,7 +84,7 @@ const buildUserProfile = (auth, miembro) => ({
   institucionOrigen:firstValue(miembro?.institucionOrigen, miembro?.institucion, auth.institucionOrigen),
   pensionNumero:    firstValue(miembro?.pensionNumero, auth.pensionNumero),
   codigoPension:    firstValue(miembro?.codigoPension, auth.codigoPension),
-  cuentaTransferencia: miembro?.cuentaTransferencia || null,
+  cuentaTransferencia: maskAccount(miembro?.cuentaTransferencia),
   enRegistroHermandad: miembro !== null,
   origenRegistro:   miembro ? 'hermandad' : (auth.origenRegistro || 'manual'),
 });

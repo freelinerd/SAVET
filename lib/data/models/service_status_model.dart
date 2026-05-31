@@ -1,6 +1,7 @@
 class ServiceStatusSummary {
   final ServiceStatusHolder titular;
   final DateTime? actualizadoEn;
+  final String? periodoNomina;
   final List<MemberServiceStatus> servicios;
   final String aviso;
 
@@ -8,6 +9,7 @@ class ServiceStatusSummary {
     required this.titular,
     required this.servicios,
     this.actualizadoEn,
+    this.periodoNomina,
     this.aviso = '',
   });
 
@@ -18,6 +20,7 @@ class ServiceStatusSummary {
         json['titular'] as Map<String, dynamic>? ?? const {},
       ),
       actualizadoEn: DateTime.tryParse(json['actualizadoEn']?.toString() ?? ''),
+      periodoNomina: json['periodoNomina'] as String?,
       servicios: list
           .map((e) => MemberServiceStatus.fromJson(e as Map<String, dynamic>))
           .toList(),

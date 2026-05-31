@@ -25,6 +25,7 @@ const createSqlServerConnection = ({ database, user, password }) =>
 
 let sequelize;
 let hermandadSequelize;
+let discountsSequelize;
 
 if (isDev) {
   sequelize = new Sequelize(process.env.DATABASE_URL, {
@@ -37,9 +38,11 @@ if (isDev) {
 
   // En desarrollo, la tabla test_miembros vive en la misma base de prueba.
   hermandadSequelize = sequelize;
+  discountsSequelize = sequelize;
 } else {
   const appDatabase = process.env.DB_APP_NAME || process.env.DB_NAME || 'dbSavetHermandad';
   const readDatabase = process.env.DB_READ_NAME || process.env.DB_HERMANDAD_NAME || 'SFA_Pensionado';
+  const discountsDatabase = process.env.DB_DISCOUNTS_NAME || 'SFA_PensionadoDescto';
 
   sequelize = createSqlServerConnection({
     database: appDatabase,
@@ -51,6 +54,12 @@ if (isDev) {
     database: readDatabase,
     user:     process.env.DB_READ_USER || process.env.DB_USER,
     password: process.env.DB_READ_PASSWORD || process.env.DB_PASSWORD,
+  });
+
+  discountsSequelize = createSqlServerConnection({
+    database: discountsDatabase,
+    user:     process.env.DB_DISCOUNTS_USER || process.env.DB_READ_USER || process.env.DB_USER,
+    password: process.env.DB_DISCOUNTS_PASSWORD || process.env.DB_READ_PASSWORD || process.env.DB_PASSWORD,
   });
 }
 
@@ -65,6 +74,9 @@ const connectDB = async () => {
     if (!isDev) {
       await hermandadSequelize.authenticate();
       console.log(`Conectado a base Hermandad solo lectura: ${process.env.DB_READ_NAME || process.env.DB_HERMANDAD_NAME || 'SFA_Pensionado'}`);
+
+      await discountsSequelize.authenticate();
+      console.log(`Conectado a descuentos solo lectura: ${process.env.DB_DISCOUNTS_NAME || 'SFA_PensionadoDescto'}`);
     }
   } catch (err) {
     console.error('Error de conexion:', err.message);
@@ -72,4 +84,4 @@ const connectDB = async () => {
   }
 };
 
-module.exports = { sequelize, hermandadSequelize, connectDB };
+module.exports = { sequelize, hermandadSequelize, discountsSequelize, connectDB };
