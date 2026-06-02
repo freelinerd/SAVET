@@ -1245,6 +1245,17 @@
     </div>
   </div>
 
+  <div id="inactivity-warning-overlay" style="display:none;position:fixed;inset:0;background:rgba(11,44,110,.72);z-index:10000;align-items:center;justify-content:center;padding:20px">
+    <div style="background:white;border-radius:12px;padding:30px;width:100%;max-width:430px;box-shadow:0 18px 60px rgba(0,0,0,.3);text-align:center">
+      <div style="width:60px;height:60px;border-radius:50%;background:var(--gold-l);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:28px">&#9201;</div>
+      <h2 style="font-size:21px;font-weight:700;color:var(--navy);margin-bottom:8px">&iquest;Contin&uacute;a trabajando?</h2>
+      <p style="font-size:14px;color:var(--g600);line-height:1.45;margin-bottom:10px">Por seguridad, la sesi&oacute;n se cerrar&aacute; autom&aacute;ticamente si no confirma que sigue presente.</p>
+      <div style="font-size:14px;color:var(--g600);margin-bottom:20px">Tiempo restante: <strong id="inactivity-countdown" style="color:var(--red);font-size:20px">60</strong> segundos</div>
+      <button onclick="confirmActiveSession()" class="btn btn-primary" style="width:100%;justify-content:center;height:46px;font-size:15px">&#10003; Continuar sesi&oacute;n</button>
+      <button onclick="doLogout()" class="btn btn-ghost" style="width:100%;justify-content:center;height:42px;font-size:14px;margin-top:8px">Cerrar sesi&oacute;n ahora</button>
+    </div>
+  </div>
+
   <div id="app" style="display:none">
     <!-- Sidebar -->
     <aside id="sidebar">
@@ -2303,10 +2314,12 @@
       }
     }
 
-    function doLogout() {
+    function doLogout(reason = '') {
       if (socket) { socket.disconnect(); socket = null; }
       if (sosAudio) { sosAudio.pause(); sosAudio.currentTime = 0; }
       clearTimeout(inactivityTimer);
+      clearTimeout(inactivityLogoutTimer);
+      clearInterval(inactivityCountdownInterval);
       resetAllSectionStates();
       token = null;
       currentUser = null;
@@ -2318,8 +2331,14 @@
         document.getElementById(id).value = '';
       });
       document.getElementById('change-password-overlay').style.display = 'none';
+      document.getElementById('inactivity-warning-overlay').style.display = 'none';
       document.getElementById('app').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
+      if (reason) {
+        const errEl = document.getElementById('login-error');
+        errEl.textContent = reason;
+        errEl.classList.add('visible');
+      }
       document.getElementById('login-pin').focus();
     }
     function togglePassword() {
@@ -4744,20 +4763,54 @@
     // AUTO-LOGOUT POR INACTIVIDAD (SEGURIDAD)
     // ----------------------------------------------------------------
     let inactivityTimer;
+    let inactivityLogoutTimer;
+    let inactivityCountdownInterval;
     const MINUTOS_INACTIVIDAD = 5; // Tiempo límite
     const TIME_LIMIT = MINUTOS_INACTIVIDAD * 60 * 1000; // Convertido a milisegundos
+    const INACTIVITY_WARNING_SECONDS = 60;
+    const INACTIVITY_WARNING_DELAY = TIME_LIMIT - (INACTIVITY_WARNING_SECONDS * 1000);
+
+    function isInactivityWarningVisible() {
+      return document.getElementById('inactivity-warning-overlay').style.display === 'flex';
+    }
+
+    function hideInactivityWarning() {
+      clearTimeout(inactivityLogoutTimer);
+      clearInterval(inactivityCountdownInterval);
+      document.getElementById('inactivity-warning-overlay').style.display = 'none';
+    }
+
+    function expireInactiveSession() {
+      hideInactivityWarning();
+      doLogout('Por seguridad, su sesión fue cerrada por inactividad.');
+    }
+
+    function showInactivityWarning() {
+      if (document.getElementById('app').style.display !== 'flex') return;
+      let secondsRemaining = INACTIVITY_WARNING_SECONDS;
+      document.getElementById('inactivity-countdown').textContent = secondsRemaining;
+      document.getElementById('inactivity-warning-overlay').style.display = 'flex';
+      clearInterval(inactivityCountdownInterval);
+      inactivityCountdownInterval = setInterval(() => {
+        secondsRemaining -= 1;
+        document.getElementById('inactivity-countdown').textContent = Math.max(secondsRemaining, 0);
+      }, 1000);
+      inactivityLogoutTimer = setTimeout(expireInactiveSession, INACTIVITY_WARNING_SECONDS * 1000);
+    }
+
+    function confirmActiveSession() {
+      hideInactivityWarning();
+      resetInactivityTimer();
+    }
 
     function resetInactivityTimer() {
+      if (isInactivityWarningVisible()) return;
       clearTimeout(inactivityTimer);
 
       // Solo iniciamos la cuenta regresiva si el usuario está logueado
       // (es decir, si el panel principal 'app' está visible)
       if (document.getElementById('app').style.display === 'flex') {
-        inactivityTimer = setTimeout(() => {
-          // Cuando el tiempo se agota, mostramos un aviso y cerramos sesión
-          alert(`Por seguridad, su sesión ha sido cerrada por inactividad.`);
-          doLogout();
-        }, TIME_LIMIT);
+        inactivityTimer = setTimeout(showInactivityWarning, INACTIVITY_WARNING_DELAY);
       }
     }
 
