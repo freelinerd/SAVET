@@ -6,6 +6,7 @@ import 'core/constants/app_colors.dart';
 import 'core/providers/auth_provider.dart';
 import './core/screens/login_screen.dart';
 import 'core/screens/home_screen.dart';
+import 'core/screens/change_pin_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: SAVT()));
@@ -29,8 +30,9 @@ class SAVT extends StatelessWidget {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: MediaQuery.of(context).textScaler.clamp(
-              minScaleFactor: 1.0, maxScaleFactor: 1.3,
-            ),
+                  minScaleFactor: 1.0,
+                  maxScaleFactor: 1.3,
+                ),
           ),
           child: child!,
         );
@@ -51,7 +53,8 @@ class AuthGate extends ConsumerWidget {
       case AuthStatus.unknown:
         return const Scaffold(
           backgroundColor: AppColors.primaryNavy,
-          body: Center(child: Column(
+          body: Center(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.shield, size: 70, color: AppColors.accentGold),
@@ -60,8 +63,12 @@ class AuthGate extends ConsumerWidget {
             ],
           )),
         );
-      case AuthStatus.authenticated: return const HomeScreen();
-      case AuthStatus.unauthenticated: return const LoginScreen();
+      case AuthStatus.authenticated:
+        return const HomeScreen();
+      case AuthStatus.pinChangeRequired:
+        return const ChangePinScreen();
+      case AuthStatus.unauthenticated:
+        return const LoginScreen();
     }
   }
 }

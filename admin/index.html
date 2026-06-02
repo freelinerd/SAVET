@@ -1682,6 +1682,7 @@
           <div class="table-card">
             <div class="table-toolbar">
               <h3>Categorías activas</h3>
+              <button class="btn btn-primary btn-sm" onclick="createCategory()">&#10010; Nueva categor&iacute;a</button>
             </div>
             <table>
               <thead>
@@ -2029,7 +2030,7 @@
     const API_BASE = (location.protocol === 'file:') ? 'http://localhost:3000' : location.origin;
     const API = `${API_BASE}/api`;
     const ADMIN_API = `${API_BASE}/api/admin`;
-    let token = localStorage.getItem('herm_token') || null;
+    let token = sessionStorage.getItem('herm_token') || null;
     let currentUser = null;
     let allRequests = [];
     let allUsers = [];
@@ -2037,11 +2038,14 @@
     let usingMockUsers = false;
     let allAdmins = [];
     let allLogs = [];
+    let allCategories = [];
     let todosLosRoles = [];
     let todosLosPermisos = [];
     let currentRequestId = null;
     let currentMedicalCedula = null;
     let currentMedicalData = null;
+    let dashboardRequestStats = null;
+    let dashboardUserTotal = 0;
     let activeMedicalDossierTab = 'resumen';
     let activeMemberDossierTab = 'perfil';
     let returnToMemberDossierCedula = null;
@@ -2087,7 +2091,7 @@
       alertBox.innerHTML = `
         <div>
           <div style="font-size:28px;font-weight:900;margin-bottom:5px;letter-spacing:1px">&#128680; S.O.S. RECIBIDO &#128680;</div>
-          <div style="font-size:16px;opacity:0.9">Emergencia activada por: <b>${datos.nombre}</b></div>
+          <div style="font-size:16px;opacity:0.9">Emergencia activada por: <b>${escapeMemberText(datos.nombre || datos.cedula || 'Miembro')}</b></div>
         </div>
         <button onclick="stopSOSAlert()" style="background:white;color:var(--red);border:none;padding:14px 24px;border-radius:8px;font-weight:800;cursor:pointer;font-size:15px;text-transform:uppercase;box-shadow:0 4px 10px rgba(0,0,0,0.2)">
           Atender Alerta
@@ -2282,14 +2286,14 @@
       errEl.classList.remove('visible');
 
       // Validación del formato HVP
-      if (!codigoHVP.startsWith('HVP-')) {
-        errEl.textContent = 'El código debe tener formato HVP-XXX (ej: HVP-ADMIN)';
+      if (!/^HVP-?[A-Z0-9]+$/.test(codigoHVP)) {
+        errEl.textContent = 'El código debe tener formato HVPXXX o HVP-XXX';
         errEl.classList.add('visible');
         return;
       }
 
       // MODO DEMO - sin backend, para probar el panel visualmente
-      if (codigoHVP === 'HVP-ADMIN' && password === 'DEMO') {
+      if (['localhost', '127.0.0.1'].includes(location.hostname) && codigoHVP === 'HVP-ADMIN' && password === 'DEMO') {
         token = 'DEMO_TOKEN';
         currentUser = { nombre: 'Super', apellido: 'Administrador', rol: 'superadmin', codigoHVP: 'HVP-ADMIN' };
         enterApp();
@@ -2302,7 +2306,7 @@
         if (res.ok) {
           token = res.data.token;
           currentUser = res.data.admin;
-          localStorage.setItem('herm_token', token);
+          sessionStorage.setItem('herm_token', token);
           enterApp();
         } else {
           errEl.textContent = res.message || 'Código o contraseña incorrectos';
@@ -2323,7 +2327,7 @@
       resetAllSectionStates();
       token = null;
       currentUser = null;
-      localStorage.removeItem('herm_token');
+      sessionStorage.removeItem('herm_token');
       document.getElementById('login-pin').value = '';
       document.getElementById('login-pin').type = 'password';
       document.getElementById('login-error').classList.remove('visible');
@@ -2473,7 +2477,7 @@
         }
         token = res.data.token;
         currentUser = res.data.admin;
-        localStorage.setItem('herm_token', token);
+        sessionStorage.setItem('herm_token', token);
         document.getElementById('change-password-overlay').style.display = 'none';
         applyRoleUI();
         goTo(activePage);
@@ -2609,6 +2613,8 @@
       if (page === 'dashboard') {
         allRequests = [];
         allUsers = [];
+        dashboardRequestStats = null;
+        dashboardUserTotal = 0;
         usingMockRequests = false;
         usingMockUsers = false;
         ['s-total', 's-pend', 's-proc', 's-comp', 's-rech', 's-users'].forEach(id => {
@@ -2790,10 +2796,24 @@
     }
 
     async function refreshDashboard() {
+      if (isDemoMode()) {
+        dashboardRequestStats = null;
+        dashboardUserTotal = 0;
+        loadDashboard();
+        return;
+      }
       const jobs = [];
-      if (hasPermission('ver_solicitudes')) jobs.push(loadRequests(false));
-      if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) jobs.push(loadUsers(false));
-      await Promise.all(jobs);
+      if (hasPermission('ver_solicitudes')) {
+        jobs.push(apiFetchAdmin('/requests/stats').then(res => {
+          dashboardRequestStats = res.ok ? res.data : null;
+        }));
+      }
+      if (hasPermission('ver_miembros') || canManageAccess() || canEditMembers()) {
+        jobs.push(apiFetchAdmin('/app-users-stats').then(res => {
+          dashboardUserTotal = res.ok ? Number(res.data.total || 0) : 0;
+        }));
+      }
+      await Promise.allSettled(jobs);
       loadDashboard();
     }
 
@@ -2801,16 +2821,22 @@
     // DASHBOARD
     // ----------------------------------------------------------------
     async function loadDashboard() {
-      const requests = requestSource();
+      const requests = dashboardRequestStats?.recientes || requestSource();
       const counts = { pendiente: 0, en_proceso: 0, completado: 0, rechazado: 0 };
-      requests.forEach(r => counts[r.estado] = (counts[r.estado] || 0) + 1);
+      if (dashboardRequestStats?.porEstado) {
+        dashboardRequestStats.porEstado.forEach(row => {
+          counts[row.estado] = Number(row.total || 0);
+        });
+      } else {
+        requests.forEach(r => counts[r.estado] = (counts[r.estado] || 0) + 1);
+      }
 
-      document.getElementById('s-total').textContent = requests.length;
+      document.getElementById('s-total').textContent = dashboardRequestStats?.totales ?? requests.length;
       document.getElementById('s-pend').textContent = counts.pendiente;
       document.getElementById('s-proc').textContent = counts.en_proceso;
       document.getElementById('s-comp').textContent = counts.completado;
       document.getElementById('s-rech').textContent = counts.rechazado;
-      document.getElementById('s-users').textContent = userSource().length;
+      document.getElementById('s-users').textContent = dashboardUserTotal || userSource().length;
       document.getElementById('pending-count').textContent = counts.pendiente;
 
       const tbody = document.getElementById('recent-tbody');
@@ -2829,9 +2855,9 @@
         return `
     <tr>
       <td style="font-family:monospace;font-size:12px;color:var(--g400)">#${String(rid).padStart(4, '0')}</td>
-      <td><div class="td-name">${nom} ${apell}</div><div class="td-sub">${ced}</div></td>
-      <td>${cat}</td>
-      <td><span style="font-size:12px;color:var(--g600)">${r.departamento}</span></td>
+      <td><div class="td-name">${escapeMemberText(nom)} ${escapeMemberText(apell)}</div><div class="td-sub">${escapeMemberText(ced)}</div></td>
+      <td>${escapeMemberText(cat)}</td>
+      <td><span style="font-size:12px;color:var(--g600)">${escapeMemberText(r.departamento)}</span></td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(fecha)}</td>
       <td>${pillHTML(r.estado)}</td>
     </tr>`;
@@ -2897,9 +2923,9 @@
         return `
     <tr>
       <td style="font-family:monospace;font-size:12px;color:var(--g400)">#${ridStr}</td>
-      <td><div class="td-name">${nombre} ${apell}</div><div class="td-sub">${cedula}</div></td>
-      <td>${catNom}</td>
-      <td><span style="font-size:12px;color:var(--g600)">${r.departamento}</span></td>
+      <td><div class="td-name">${escapeMemberText(nombre)} ${escapeMemberText(apell)}</div><div class="td-sub">${escapeMemberText(cedula)}</div></td>
+      <td>${escapeMemberText(catNom)}</td>
+      <td><span style="font-size:12px;color:var(--g600)">${escapeMemberText(r.departamento)}</span></td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(fecha)}</td>
       <td>${pillHTML(r.estado)}</td>
       <td><button class="btn btn-ghost btn-sm" onclick="openRequest('${rid}')">Ver detalle</button></td>
@@ -2921,7 +2947,7 @@
       const hist = (r.historial || []).map(h => `
     <div class="history-item">
       <div class="history-dot ${h.estado}"></div>
-      <div><div class="history-text">${h.comentario || pilLabel(h.estado)}</div><div class="history-meta">${fmtDate(h.created_at || h.fecha)}</div></div>
+      <div><div class="history-text">${escapeMemberText(h.comentario || pilLabel(h.estado))}</div><div class="history-meta">${fmtDate(h.created_at || h.fecha)}</div></div>
     </div>`).join('') || '<p style="color:var(--g400);font-size:13px">Sin historial</p>';
 
       // Extraemos los datos con seguridad
@@ -2932,14 +2958,14 @@
 
       document.getElementById('modal-req-content').innerHTML = `
     <div class="detail-grid">
-      <div class="detail-row"><div class="detail-key">Miembro</div><div class="detail-val">${mNombre} ${mApell}</div></div>
-      <div class="detail-row"><div class="detail-key">Cédula</div><div class="detail-val">${mCedula}</div></div>
-      <div class="detail-row"><div class="detail-key">Categoría</div><div class="detail-val">${catNom}</div></div>
-      <div class="detail-row"><div class="detail-key">Departamento</div><div class="detail-val">${r.departamento}</div></div>
+      <div class="detail-row"><div class="detail-key">Miembro</div><div class="detail-val">${escapeMemberText(mNombre)} ${escapeMemberText(mApell)}</div></div>
+      <div class="detail-row"><div class="detail-key">Cédula</div><div class="detail-val">${escapeMemberText(mCedula)}</div></div>
+      <div class="detail-row"><div class="detail-key">Categoría</div><div class="detail-val">${escapeMemberText(catNom)}</div></div>
+      <div class="detail-row"><div class="detail-key">Departamento</div><div class="detail-val">${escapeMemberText(r.departamento)}</div></div>
     </div>
     <div class="detail-row" style="margin-bottom:16px">
       <div class="detail-key">Descripción</div>
-      <div class="detail-val" style="margin-top:4px; line-height:1.5; white-space:pre-wrap;">${r.descripcion}</div>
+      <div class="detail-val" style="margin-top:4px; line-height:1.5; white-space:pre-wrap;">${escapeMemberText(r.descripcion)}</div>
     </div>
     <div style="font-size:13px;font-weight:600;color:var(--g600);margin-bottom:8px;text-transform:uppercase;letter-spacing:.3px">Historial</div>
     ${hist}`;
@@ -2991,7 +3017,7 @@
     // ----------------------------------------------------------------
     // USERS
     // ----------------------------------------------------------------
-    async function loadUsers(refreshDashboardAfter = true) {
+    async function loadUsers(refreshDashboardAfter = true, query = '') {
       try {
         if (isDemoMode()) {
           allUsers = [];
@@ -3001,7 +3027,9 @@
           return;
         }
 
-        const res = await apiFetchAdmin('/app-users');
+        const params = new URLSearchParams({ limit: '200' });
+        if (query) params.set('q', query);
+        const res = await apiFetchAdmin(`/app-users?${params.toString()}`);
         if (res.ok) {
           allUsers = Array.isArray(res.data.users) ? res.data.users : [];
           usingMockUsers = false;
@@ -3019,9 +3047,10 @@
       if (refreshDashboardAfter) loadDashboard();
     }
 
-    function filterUsers() {
+    async function filterUsers() {
       const q = document.getElementById('user-search').value.toLowerCase();
       const rol = document.getElementById('user-filter-rol').value;
+      if (!isDemoMode()) await loadUsers(false, q);
       const data = userSource().filter(u => {
         const s = `${u.nombre} ${u.apellido} ${u.cedula} ${u.noAfiliado || ''}`.toLowerCase();
         return (!q || s.includes(q)) && (!rol || u.rol === rol);
@@ -3063,13 +3092,13 @@
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:10px">
-              <div class="avatar" style="width:34px;height:34px;font-size:12px;background:var(--navy-l);color:var(--navy)">${inicialN}${inicialA}</div>
-              <div><div class="td-name">${nom} ${apell}</div><div class="td-sub">${email}</div></div>
+              <div class="avatar" style="width:34px;height:34px;font-size:12px;background:var(--navy-l);color:var(--navy)">${escapeMemberText(inicialN)}${escapeMemberText(inicialA)}</div>
+              <div><div class="td-name">${escapeMemberText(nom)} ${escapeMemberText(apell)}</div><div class="td-sub">${escapeMemberText(email)}</div></div>
             </div>
           </td>
-          <td style="font-family:monospace;font-size:13px">${cedula}</td>
-          <td style="font-size:12px;color:var(--g600)">${afiliado}</td>
-          <td style="font-size:13px">${rango}</td>
+          <td style="font-family:monospace;font-size:13px">${escapeMemberText(cedula)}</td>
+          <td style="font-size:12px;color:var(--g600)">${escapeMemberText(afiliado)}</td>
+          <td style="font-size:13px">${escapeMemberText(rango)}</td>
           <td>${pillHTML(u.rol)}</td>
           <td>${pillHTML(u.activo ? 'activo' : 'inactivo')}</td>
           <td>
@@ -3120,7 +3149,7 @@
       };
       const [bg, color] = colors[type] || colors.info;
       el.style.display = message ? 'block' : 'none';
-      el.innerHTML = message ? `<div style="background:${bg};color:${color};border-radius:10px;padding:12px 14px;font-size:13px;font-weight:600">${message}</div>` : '';
+      el.innerHTML = message ? `<div style="background:${bg};color:${color};border-radius:10px;padding:12px 14px;font-size:13px;font-weight:600">${escapeMemberText(message)}</div>` : '';
     }
 
     function resetUserLookup() {
@@ -3151,10 +3180,10 @@
       card.innerHTML = `
         <div style="border:1px solid ${hasAccess ? 'rgba(200,16,46,.25)' : 'rgba(15,123,60,.25)'};border-radius:14px;overflow:hidden;background:#fff">
           <div style="display:flex;align-items:center;gap:12px;padding:16px;background:${hasAccess ? 'var(--red-l)' : 'var(--grn-l)'}">
-            <div class="avatar" style="background:${hasAccess ? 'var(--red)' : 'var(--green)'};color:white">${(member.nombre || 'M')[0]}${(member.apellido || '')[0] || ''}</div>
+            <div class="avatar" style="background:${hasAccess ? 'var(--red)' : 'var(--green)'};color:white">${escapeMemberText((member.nombre || 'M')[0])}${escapeMemberText((member.apellido || '')[0] || '')}</div>
             <div style="min-width:0">
-              <div style="font-size:16px;font-weight:800;color:var(--g800)">${memberFullName(member)}</div>
-              <div style="font-size:13px;color:var(--g600)">${member.cedula || ''} · ${member.noAfiliado || 'Sin No. afiliado'}</div>
+              <div style="font-size:16px;font-weight:800;color:var(--g800)">${escapeMemberText(memberFullName(member))}</div>
+              <div style="font-size:13px;color:var(--g600)">${escapeMemberText(member.cedula || '')} · ${escapeMemberText(member.noAfiliado || 'Sin No. afiliado')}</div>
             </div>
             <div style="margin-left:auto">${pillHTML(hasAccess ? 'ya tiene acceso' : 'verificado')}</div>
           </div>
@@ -3173,8 +3202,8 @@
 
     function memberInfoTile(label, value, icon) {
       return `<div style="background:var(--g50);border:1px solid var(--g100);border-radius:10px;padding:10px">
-        <div style="font-size:11px;color:var(--g600);font-weight:700;text-transform:uppercase">${icon} ${label}</div>
-        <div style="font-size:13px;color:var(--g800);font-weight:600;margin-top:3px;word-break:break-word">${value}</div>
+        <div style="font-size:11px;color:var(--g600);font-weight:700;text-transform:uppercase">${icon} ${escapeMemberText(label)}</div>
+        <div style="font-size:13px;color:var(--g800);font-weight:600;margin-top:3px;word-break:break-word">${escapeMemberText(value)}</div>
       </div>`;
     }
 
@@ -3468,6 +3497,17 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+    }
+
+    function safeMapLink(value) {
+      try {
+        const url = new URL(String(value || ''));
+        return url.protocol === 'https:' && url.hostname === 'www.google.com'
+          ? escapeMemberText(url.href)
+          : '';
+      } catch {
+        return '';
+      }
     }
 
     function scheduleMemberLookupSearch() {
@@ -3943,14 +3983,15 @@
       }
       tbody.innerHTML = data.map(a => `
         <tr>
-          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${a.codigoHVP}</td>
-          <td><div class="td-name">${a.nombre} ${a.apellido}</div><div class="td-sub">${a.email || ''}</div></td>
-          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${a.rolLabel || a.rol}</span></td>
-          <td style="font-size:12px;color:var(--g600)">${a.departamento || 'Todos'}</td>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${escapeMemberText(a.codigoHVP)}</td>
+          <td><div class="td-name">${escapeMemberText(a.nombre)} ${escapeMemberText(a.apellido)}</div><div class="td-sub">${escapeMemberText(a.email || '')}</div></td>
+          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${escapeMemberText(a.rolLabel || a.rol)}</span></td>
+          <td style="font-size:12px;color:var(--g600)">${escapeMemberText(a.departamento || 'Todos')}</td>
           <td style="font-size:12px;color:var(--g600)">${fmtDate(a.ultimoAcceso)}</td>
           <td>${pillHTML(a.activo ? 'activo' : 'inactivo')}</td>
           <td>
             ${canManageAdminRecord(a) ? `<button class="btn btn-ghost btn-sm" onclick="openEditAdmin(${a.id})">Editar</button>` : ''}
+            ${canManageAdminRecord(a) ? `<button class="btn btn-ghost btn-sm" onclick="resetAdminPassword(${a.id})">&#128273; Clave</button>` : ''}
             ${canManagePermissions() ? `<button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Permisos</button>` : ''}
             ${canManageAdminRecord(a) && a.codigoHVP !== 'HVP-ADMIN' ? `<button class="btn btn-sm" style="color:${a.activo ? 'var(--red)' : 'var(--green)'};background:none;border:none;cursor:pointer" onclick="toggleAdmin(${a.id})">${a.activo ? 'Desactivar' : 'Activar'}</button>` : ''}
             ${!canManageAdminRecord(a) && !canManagePermissions() ? '<span style="font-size:12px;color:var(--g400)">Solo lectura</span>' : ''}
@@ -3968,9 +4009,9 @@
       }
       tbody.innerHTML = allAdmins.map(a => `
         <tr>
-          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${a.codigoHVP}</td>
-          <td>${a.nombre} ${a.apellido}</td>
-          <td>${a.rolLabel || a.rol}</td>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${escapeMemberText(a.codigoHVP)}</td>
+          <td>${escapeMemberText(a.nombre)} ${escapeMemberText(a.apellido)}</td>
+          <td>${escapeMemberText(a.rolLabel || a.rol)}</td>
           <td>${(a.permisosEfectivos || []).length}</td>
           <td><button class="btn btn-primary btn-sm" onclick="abrirEditorPermisos(${a.id})">Editar permisos</button></td>
         </tr>
@@ -4056,6 +4097,7 @@
         if (!res.ok) return showToast(res.message || 'No se pudo guardar');
         closeModal('modal-admin');
         await loadAdmins();
+        if (!id) showTemporaryAdminCredential(res.data);
         showToast(id ? 'Admin actualizado' : 'Admin creado con contraseña temporal');
       } catch {
         showToast('Error de conexion');
@@ -4070,6 +4112,29 @@
         const res = await apiFetchAdmin(`/users/${id}/toggle`, 'PATCH');
         if (!res.ok) return showToast(res.message || 'No se pudo cambiar el estado');
         await loadAdmins();
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    function showTemporaryAdminCredential(data) {
+      const admin = data?.admin || {};
+      alert(
+        `Administrador creado\n\nUsuario: ${admin.codigoHVP || '-'}\nContraseña temporal: ${data?.passwordTemporal || '-'}\n\nDebe cambiarla al iniciar sesión.`
+      );
+    }
+
+    async function resetAdminPassword(id) {
+      if (!canManageAdmins()) return showToast('No tiene permiso para reiniciar contraseñas');
+      const admin = allAdmins.find(item => item.id === id);
+      if (!admin || !canManageAdminRecord(admin)) return showToast('No puede modificar esta cuenta');
+      if (!confirm(`¿Generar una nueva contraseña temporal para ${admin.codigoHVP}?`)) return;
+      try {
+        const res = await apiFetchAdmin(`/users/${id}/reset-password`, 'PATCH', {});
+        if (!res.ok) return showToast(res.message || 'No se pudo generar la contraseña');
+        alert(
+          `Contraseña temporal generada\n\nUsuario: ${admin.codigoHVP}\nContraseña temporal: ${res.data?.passwordTemporal || '-'}\n\nDebe cambiarla al iniciar sesión.`
+        );
       } catch {
         showToast('Error de conexion');
       }
@@ -4093,7 +4158,7 @@
         const activo = efectivos.includes(p.valor);
         const origen = rolBase.includes(p.valor) ? 'Rol' : (agregados.includes(p.valor) ? 'Extra' : '');
         return `<tr>
-          <td style="font-size:13px;padding:8px 12px">${p.label}</td>
+          <td style="font-size:13px;padding:8px 12px">${escapeMemberText(p.label)}</td>
           <td style="text-align:center;padding:8px">${origen}</td>
           <td style="text-align:center;padding:8px"><input type="checkbox" class="perm-check" data-permiso="${p.valor}" ${activo ? 'checked' : ''}></td>
         </tr>`;
@@ -4101,10 +4166,10 @@
       modal.innerHTML = `
         <div class="modal" style="max-width:620px">
           <div class="modal-header">
-            <span class="modal-title">Permisos - ${a.codigoHVP}</span>
+            <span class="modal-title">Permisos - ${escapeMemberText(a.codigoHVP)}</span>
             <button class="close-btn" onclick="closeModal('modal-permisos')">&times;</button>
           </div>
-          <p style="font-size:13px;color:var(--g600);margin-bottom:14px">Rol base: <strong>${a.rolLabel || a.rol}</strong>. Puede agregar o quitar funciones para este perfil.</p>
+          <p style="font-size:13px;color:var(--g600);margin-bottom:14px">Rol base: <strong>${escapeMemberText(a.rolLabel || a.rol)}</strong>. Puede agregar o quitar funciones para este perfil.</p>
           <table style="width:100%">
             <thead><tr><th>Permiso</th><th>Origen</th><th>Activo</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -4151,6 +4216,7 @@
         if (!isDemoMode()) showToast('No se pudieron cargar categorías reales');
       }
 
+      allCategories = cats;
       if (!cats.length) {
         document.getElementById('cat-tbody').innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--g400);padding:24px">No hay categorías</td></tr>`;
         return;
@@ -4158,12 +4224,13 @@
 
       document.getElementById('cat-tbody').innerHTML = cats.map(c => `
     <tr>
-      <td><span style="font-weight:500">${c.nombre}</span></td>
+      <td><span style="font-weight:500">${escapeMemberText(c.nombre)}</span></td>
       <td>
-        <span style="font-size:12px;padding:3px 10px;border-radius:12px;background:var(--navy-l);color:var(--navy);font-weight:600">${c.departamento}</span>
+        <span style="font-size:12px;padding:3px 10px;border-radius:12px;background:var(--navy-l);color:var(--navy);font-weight:600">${escapeMemberText(c.departamento)}</span>
       </td>
       <td>${pillHTML(c.activo ? 'activo' : 'inactivo')}</td>
       <td>
+        <button class="btn btn-ghost btn-sm" onclick="editCategory(${Number(c.id) || 0})">Editar</button>
         <button class="btn btn-ghost btn-sm" onclick="toggleCategory('${c.id}', ${c.activo})">${c.activo ? 'Desactivar' : 'Activar'}</button>
       </td>
     </tr>`).join('');
@@ -4181,6 +4248,39 @@
       } catch {
         showToast('Error de conexion');
       }
+    }
+
+    async function saveCategory(id = null, initial = {}) {
+      if (!hasPermission('gestionar_categorias')) return showToast('No tiene permiso para gestionar categorías');
+      const nombre = prompt('Nombre de la categoría:', initial.nombre || '');
+      if (!nombre) return;
+      const departamento = prompt(
+        'Departamento asignado:\nMédico y Salud\nLegal y Asesoría\nAdministrativo\nBeneficios y Pagos\nSoporte General',
+        initial.departamento || 'Administrativo'
+      );
+      if (!departamento) return;
+      const descripcion = prompt('Descripción breve (opcional):', initial.descripcion || '') || '';
+      const orden = Number(prompt('Orden de aparición:', String(initial.orden || 0)) || 0);
+      try {
+        const payload = { nombre: nombre.trim(), departamento: departamento.trim(), descripcion: descripcion.trim(), orden };
+        const res = id
+          ? await apiFetchAdmin(`/categories/${id}`, 'PUT', payload)
+          : await apiFetchAdmin('/categories', 'POST', payload);
+        if (!res.ok) return showToast(res.message || 'No se pudo guardar la categoría');
+        await loadCategories();
+        showToast(id ? 'Categoría actualizada' : 'Categoría creada');
+      } catch {
+        showToast('Error de conexion');
+      }
+    }
+
+    function createCategory() {
+      saveCategory();
+    }
+
+    function editCategory(id) {
+      const category = allCategories.find(item => Number(item.id) === Number(id));
+      if (category) saveCategory(id, category);
     }
 
     async function loadLogs() {
@@ -4210,18 +4310,19 @@
       tbody.innerHTML = data.map(log => `
         <tr>
           <td style="font-size:12px;color:var(--g600)">${fmtDate(log.creadaEn)}</td>
-          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${log.codigoHVP || 'SISTEMA'}</td>
-          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${log.accion}</span></td>
-          <td style="font-size:13px">${log.entidad || '-'}</td>
-          <td style="font-size:13px">${log.descripcion || '-'}</td>
-          <td style="font-size:12px;color:var(--g600)">${log.ip || '-'}</td>
+          <td style="font-family:monospace;font-weight:700;color:var(--navy)">${escapeMemberText(log.codigoHVP || 'SISTEMA')}</td>
+          <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${escapeMemberText(log.accion)}</span></td>
+          <td style="font-size:13px">${escapeMemberText(log.entidad || '-')}</td>
+          <td style="font-size:13px">${escapeMemberText(log.descripcion || '-')}</td>
+          <td style="font-size:12px;color:var(--g600)">${escapeMemberText(log.ip || '-')}</td>
         </tr>
       `).join('');
     }
 
     function pillHTML(estado) {
       const labels = { pendiente: 'Pendiente', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado', activa: 'Activa', resuelta: 'Resuelta', falsa_alarma: 'Falsa alarma', confirmado: 'Confirmado', activo: 'Activo', inactivo: 'Inactivo', member: 'Miembro', admin: 'Admin', superadmin: 'Superadmin', coordinador_medico: 'Coord. Medico', coordinador_legal: 'Coord. Legal', coordinador_administrativo: 'Coord. Administrativo', coordinador_beneficios: 'Coord. Beneficios', soporte: 'Soporte' };
-      return `<span class="pill ${estado}">${labels[estado] || estado}</span>`;
+      const safeClass = String(estado || '').replace(/[^a-z0-9_-]/gi, '');
+      return `<span class="pill ${safeClass}">${escapeMemberText(labels[estado] || estado)}</span>`;
     }
     function pilLabel(e) { return { pendiente: 'Recibido', en_proceso: 'En proceso', completado: 'Completado', rechazado: 'Rechazado' }[e] || e; }
     function fmtDate(d) {
@@ -4257,7 +4358,7 @@
         enterApp();
       } catch {
         token = null;
-        localStorage.removeItem('herm_token');
+        sessionStorage.removeItem('herm_token');
       }
     }
 
@@ -4286,11 +4387,11 @@
       tbody.innerHTML = data.map(e => `
     <tr style="${e.estado === 'activa' ? 'background:var(--red-l)' : ''}">
       <td style="font-family:monospace;color:var(--g400)">#${String(e.id).padStart(4, '0')}</td>
-      <td><div class="td-name">${e.nombre}</div><div class="td-sub">${e.cedula}</div></td>
-      <td style="font-size:13px">${e.telefono || '-'}</td>
+      <td><div class="td-name">${escapeMemberText(e.nombre)}</div><div class="td-sub">${escapeMemberText(e.cedula)}</div></td>
+      <td style="font-size:13px">${escapeMemberText(e.telefono || '-')}</td>
       <td>
         ${e.latitud && e.latitud !== 0
-          ? `<a href="${e.urlMapa}" target="_blank" style="color:var(--navy);font-size:13px;font-weight:600">&#128205; Ver en mapa</a>`
+          ? `<a href="${safeMapLink(e.urlMapa)}" target="_blank" rel="noopener" style="color:var(--navy);font-size:13px;font-weight:600">&#128205; Ver en mapa</a>`
           : `<span style="color:var(--g400);font-size:12px">Sin GPS</span>`}
       </td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(e.creadaEn)}</td>
@@ -4304,7 +4405,7 @@
             <option value="resuelta">Resuelta</option>
             <option value="falsa_alarma">Falsa alarma</option>
           </select>` :
-          `<span style="font-size:12px;color:var(--g400)">${e.atendidaPor || '-'}</span>`}
+          `<span style="font-size:12px;color:var(--g400)">${escapeMemberText(e.atendidaPor || '-')}</span>`}
       </td>
     </tr>`).join('');
     }
@@ -4345,16 +4446,20 @@
       tbody.innerHTML = data.map(t => `
     <tr>
       <td style="font-family:monospace;color:var(--g400)">#${String(t.id).padStart(4, '0')}</td>
-      <td><div class="td-name">${t.nombre}</div><div class="td-sub">${t.cedula}</div></td>
-      <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${t.tipoConsulta || t.tipo_consulta}</span></td>
-      <td style="font-size:13px">${t.fechaDeseada || t.fecha_deseada || '-'}</td>
-      <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.descripcion}">${t.descripcion}</td>
+      <td><div class="td-name">${escapeMemberText(t.nombre)}</div><div class="td-sub">${escapeMemberText(t.cedula)}</div></td>
+      <td><span style="font-size:12px;padding:3px 8px;border-radius:10px;background:var(--navy-l);color:var(--navy)">${escapeMemberText(t.tipoConsulta || t.tipo_consulta)}</span></td>
+      <td style="font-size:13px">${escapeMemberText(t.fechaDeseada || t.fecha_deseada || '-')}</td>
+      <td style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeMemberText(t.descripcion)}">${escapeMemberText(t.descripcion)}</td>
       <td>${pillHTML(t.estado)}</td>
       <td>
         ${hasPermission('gestionar_telemedicina') && t.estado === 'pendiente' ? `
           <button class="btn btn-primary btn-sm" onclick="confirmarConsulta(${t.id})">Confirmar</button>
           <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${t.medicoAsignado || t.medico_asignado || '-'}</span>`}
+        ` : hasPermission('gestionar_telemedicina') && t.estado === 'confirmada' ? `
+          <button class="btn btn-primary btn-sm" onclick="completarConsulta(${t.id})">Completar</button>
+          <button class="btn btn-ghost btn-sm" onclick="confirmarConsulta(${t.id})">Reprogramar</button>
+          <button class="btn btn-danger btn-sm" onclick="cancelarConsulta(${t.id})">Cancelar</button>
+        ` : `<span style="font-size:12px;color:var(--g400)">${escapeMemberText(t.medicoAsignado || t.medico_asignado || '-')}</span>`}
       </td>
     </tr>`).join('');
     }
@@ -4383,6 +4488,16 @@
       try {
         const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'cancelada' });
         if (res.ok) { await loadTelemedicina(); showToast('Consulta cancelada'); }
+        else showToast(res.message || 'Error');
+      } catch { showToast('Error de conexión'); }
+    }
+
+    async function completarConsulta(id) {
+      if (!hasPermission('gestionar_telemedicina')) return showToast('No tiene permiso para gestionar telemedicina');
+      if (!confirm('¿Marcar esta consulta como completada?')) return;
+      try {
+        const res = await apiFetch(`/telemedicina/${id}`, 'PUT', { estado: 'completada' });
+        if (res.ok) { await loadTelemedicina(); showToast('Consulta completada'); }
         else showToast(res.message || 'Error');
       } catch { showToast('Error de conexión'); }
     }
@@ -4704,10 +4819,15 @@
         showToast('Indique el motivo de la consulta');
         return;
       }
+      const doctor = medicalInput('mc-doctor');
+      if (!doctor || doctor.length < 3) {
+        showToast('Indique el médico responsable');
+        return;
+      }
       const payload = {
         tipoAtencion: medicalInput('mc-type') || 'presencial',
         fechaConsulta: medicalInput('mc-date') || null,
-        medicoNombre: medicalInput('mc-doctor'),
+        medicoNombre: doctor,
         motivoConsulta: reason,
         sintomas: medicalInput('mc-symptoms'),
         presionArterial: medicalInput('mc-pressure'),
@@ -4842,24 +4962,24 @@
       }
       tbody.innerHTML = data.map(r => `
     <tr>
-      <td style="font-family:monospace">${r.cedula}</td>
-      <td><div class="td-name">${r.nombre} ${r.apellido}</div></td>
-      <td style="font-size:13px">${r.rango || '-'}</td>
-      <td style="font-size:12px;color:var(--g600)">${r.institucion || '-'}</td>
+      <td style="font-family:monospace">${escapeMemberText(r.cedula)}</td>
+      <td><div class="td-name">${escapeMemberText(r.nombre)} ${escapeMemberText(r.apellido)}</div></td>
+      <td style="font-size:13px">${escapeMemberText(r.rango || '-')}</td>
+      <td style="font-size:12px;color:var(--g600)">${escapeMemberText(r.institucion || '-')}</td>
       <td style="font-size:12px;color:var(--g600)">${fmtDate(r.creadaEn)}</td>
       <td>${pillHTML(r.estado)}</td>
       <td>
         ${hasPermission('aprobar_registros') && r.estado === 'pendiente' ? `
-          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${r.id},'${r.nombre} ${r.apellido}')">&#10003; Aprobar</button>
+          <button class="btn btn-primary btn-sm" onclick="aprobarRegistro(${Number(r.id) || 0})">&#10003; Aprobar</button>
           <button class="btn btn-danger btn-sm" onclick="rechazarRegistro(${r.id})">&#10007; Rechazar</button>
-        ` : `<span style="font-size:12px;color:var(--g400)">${r.revisadaPor || '-'}</span>`}
+        ` : `<span style="font-size:12px;color:var(--g400)">${escapeMemberText(r.revisadaPor || '-')}</span>`}
       </td>
     </tr>`).join('');
     }
 
-    async function aprobarRegistro(id, nombre) {
+    async function aprobarRegistro(id) {
       if (!hasPermission('aprobar_registros')) return showToast('No tiene permiso para aprobar registros');
-      if (!confirm(`¿Aprobar el registro de ${nombre}?`)) return;
+      if (!confirm('¿Aprobar este registro?')) return;
       try {
         const res = await apiFetch(`/registro/admin/${id}/aprobar`, 'POST', {});
         if (res.ok) { await loadRegistros(); showToast(`Listo: ${res.message}`); }

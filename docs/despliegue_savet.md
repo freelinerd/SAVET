@@ -30,11 +30,16 @@ PORT=3000
 PUBLIC_API_HOSTS=savet.veteranosrd.com
 DEV_MODE=false
 NODE_ENV=production
-SMS_PROVIDER=twilio
-TWILIO_ACCOUNT_SID=...
-TWILIO_AUTH_TOKEN=...
-TWILIO_FROM=...
+SMS_PROVIDER=disabled
 ```
+
+El alta movil se completa con ayuda del personal de la Hermandad. El operador
+valida al veterano desde el panel, crea su acceso y entrega el PIN temporal en
+persona o por telefono. En el primer inicio de sesion, la app obliga al miembro
+a crear su PIN personal.
+
+Si en el futuro se habilita el autoservicio por SMS, cambiar a
+`SMS_PROVIDER=twilio` y agregar las credenciales `TWILIO_*`.
 
 Quedan bloqueados desde el host publico:
 
@@ -63,7 +68,7 @@ Public hostname:
 savet.veteranosrd.com -> http://localhost:3000
 ```
 
-En Windows Server, Cloudflare mostrara un comando parecido a:
+En Windows 10 Pro, Cloudflare mostrara un comando parecido a:
 
 ```powershell
 cloudflared.exe service install <TUNNEL_TOKEN>

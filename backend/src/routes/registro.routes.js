@@ -1,6 +1,10 @@
 const express  = require('express');
 const { body, validationResult } = require('express-validator');
 const registroService = require('../services/registro.service');
+const {
+  REGISTRATION_ASSISTANCE_MESSAGE,
+  isSmsVerificationEnabled,
+} = require('../services/sms.service');
 const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middleware/admin.middleware');
 const { PERMISOS } = require('../utils/permisos');
 const R = require('../utils/response');
@@ -9,6 +13,14 @@ const { emitAreaUpdate } = require('../utils/realtime');
 const { logAdminAction } = require('../utils/audit');
 
 const router = express.Router();
+
+const assistedRegistrationOnly = (_req, res) =>
+  R.fail(res, REGISTRATION_ASSISTANCE_MESSAGE, 410);
+
+router.use(['/validar', '/enviar-codigo', '/confirmar'], (req, res, next) => {
+  if (!isSmsVerificationEnabled()) return assistedRegistrationOnly(req, res);
+  return next();
+});
 
 // ================================================================
 // RUTAS PÚBLICAS — sin token (la app las usa antes del login)
@@ -111,37 +123,7 @@ router.post('/confirmar',
   }
 );
 
-router.post('/solicitar',
-  [
-    body('cedula').custom(v => { if (!isValid(v)) throw new Error('Cédula inválida'); return true; }),
-    body('pin').isLength({ min: 4, max: 4 }).isNumeric().withMessage('PIN debe ser 4 dígitos numéricos'),
-    body('confirmarPin').custom((val, { req }) => {
-      if (val !== req.body.pin) throw new Error('Los PINs no coinciden');
-      return true;
-    }),
-  ],
-  async (req, res, next) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
-
-      const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-      const result = await registroService.crearSolicitud(req.body.cedula, req.body.pin, ip);
-      emitAreaUpdate(req, 'registros', 'registro_creado', {
-        id: result.id,
-        cedula: result.cedula,
-      }, {
-        tipo: 'info',
-        titulo: 'Nuevo registro',
-        mensaje: `Nueva solicitud de registro: ${result.cedula}`,
-      });
-      return R.ok(res, result, result.mensaje);
-    } catch (err) {
-      if (err.statusCode) return R.fail(res, err.message, err.statusCode);
-      next(err);
-    }
-  }
-);
+router.post('/solicitar', assistedRegistrationOnly);
 
 /**
  * GET /api/registro/estado/:cedula

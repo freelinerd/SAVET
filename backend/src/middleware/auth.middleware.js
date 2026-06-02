@@ -15,7 +15,12 @@ const protect = async (req, res, next) => {
     if (!auth.activo) return unauthorized(res, 'Cuenta desactivada');
 
     // Adjuntamos la cédula y rol al request para usarlos en controllers
-    req.user = { id: auth.id, cedula: auth.cedula, rol: auth.rol };
+    req.user = {
+      id: auth.id,
+      cedula: auth.cedula,
+      rol: auth.rol,
+      debeCambiarPin: Boolean(auth.debeCambiarPin),
+    };
     next();
   } catch (err) {
     if (err.name === 'JsonWebTokenError')  return unauthorized(res, 'Token inválido');
@@ -29,4 +34,11 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { protect, requireRole };
+const requirePinChangeComplete = (req, res, next) => {
+  if (req.user?.debeCambiarPin) {
+    return forbidden(res, 'Debe cambiar su PIN temporal antes de continuar');
+  }
+  next();
+};
+
+module.exports = { protect, requireRole, requirePinChangeComplete };

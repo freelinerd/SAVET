@@ -160,12 +160,22 @@ const getStats = async (adminDepartamento = null) => {
     ),
   ]);
 
-  const recientes = await Request.findAll({
+  const recientesRows = await Request.findAll({
     where: adminDepartamento ? { departamento: adminDepartamento } : {},
     include: [{ model: Category, as: 'categoria', attributes: ['nombre'] }],
     order:   [['created_at', 'DESC']],
     limit:   5,
   });
+  const recientes = await Promise.all(recientesRows.map(async (solicitud) => {
+    const plain = solicitud.toJSON();
+    const miembro = await findMemberByCedula(solicitud.cedulaUsuario);
+    return {
+      ...plain,
+      miembro: miembro
+        ? { nombre: miembro.nombre, apellido: miembro.apellido, telefono: miembro.telefono }
+        : null,
+    };
+  }));
 
   const pendientes = porEstado.find(e => e.estado === 'pendiente')?.total || 0;
 

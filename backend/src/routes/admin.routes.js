@@ -1,5 +1,6 @@
 const express  = require('express');
 const crypto   = require('crypto');
+const { Op }   = require('sequelize');
 const { body, validationResult } = require('express-validator');
 const adminAuthService = require('../services/admin.auth.service');
 const AdminUser        = require('../models/AdminUser');
@@ -24,6 +25,7 @@ const generateTemporaryPin = () => String(crypto.randomInt(1000, 10000));
 const allowedAppRoles = new Set(['member']);
 const allowedAdminRoles = new Set(Object.keys(ROLES));
 const allowedPermissions = new Set(Object.values(PERMISOS));
+const categoryFields = ['nombre', 'icono', 'departamento', 'descripcion', 'activo', 'orden'];
 
 const appAuthProfileFields = [
   'nombre',
@@ -101,6 +103,12 @@ const profileFromRequest = (payload = {}) =>
     return profile;
   }, {});
 
+const pickCategoryFields = (payload = {}) =>
+  categoryFields.reduce((result, field) => {
+    if (Object.prototype.hasOwnProperty.call(payload, field)) result[field] = payload[field];
+    return result;
+  }, {});
+
 const mergedAccessProfile = (auth, member = null, options = {}) => {
   const { includePension = false } = options;
   const official = member ? publicMemberProfile(member, options) : {};
@@ -111,9 +119,9 @@ const mergedAccessProfile = (auth, member = null, options = {}) => {
     noAfiliado: official.noAfiliado || local.noAfiliado || null,
     nombre: official.nombre || local.nombre || '',
     apellido: official.apellido || local.apellido || '',
-    telefono: official.telefono || local.telefono || null,
-    telefono2: official.telefono2 || local.telefono2 || null,
-    email: official.email || local.email || null,
+    telefono: local.telefono || official.telefono || null,
+    telefono2: local.telefono2 || official.telefono2 || null,
+    email: local.email || official.email || null,
     rango: official.rango || local.rango || null,
     institucionOrigen: official.institucionOrigen || local.institucionOrigen || null,
     ...(includePension ? {
@@ -331,7 +339,7 @@ router.post('/users',
         metadata: { codigoHVP: admin.codigoHVP, rol: admin.rol, departamento: admin.departamento },
       });
 
-      return R.created(res, { admin: admin.toPublic() },
+      return R.created(res, { admin: admin.toPublic(), passwordTemporal },
         `Admin ${admin.codigoHVP} creado. Contraseña temporal: ${passwordTemporal}`);
     } catch (err) { next(err); }
   }
@@ -471,8 +479,8 @@ router.patch('/users/:id/reset-password',
   requirePermiso(PERMISOS.GESTIONAR_ADMINS),
   async (req, res, next) => {
     try {
-      const { nuevaPassword } = req.body;
-      if (!nuevaPassword || nuevaPassword.length < 6) {
+      const nuevaPassword = req.body?.nuevaPassword || generateTemporaryPassword();
+      if (nuevaPassword.length < 6) {
         return R.badRequest(res, 'Contraseña mínimo 6 caracteres');
       }
       const admin = await AdminUser.findByPk(req.params.id);
@@ -502,7 +510,8 @@ router.patch('/users/:id/reset-password',
         descripcion: `Asigno contrasena temporal a ${admin.codigoHVP}`,
       });
 
-      return R.ok(res, null, `Contraseña reseteada. El admin debe cambiarla en su próximo login.`);
+      return R.ok(res, { passwordTemporal: nuevaPassword },
+        `Contraseña reseteada. El admin debe cambiarla en su próximo login.`);
     } catch (err) { next(err); }
   }
 );
@@ -574,7 +583,8 @@ router.get('/categories', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (
 
 router.post('/categories', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async (req, res, next) => {
   try {
-    const cat = await Category.create(req.body);
+    const categoryPayload = pickCategoryFields(req.body);
+    const cat = await Category.create(categoryPayload);
     emitAreaUpdate(req, 'categorias', 'categoria_creada', {
       id: cat.id,
       nombre: cat.nombre,
@@ -588,7 +598,7 @@ router.post('/categories', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), async 
       entidad: 'Category',
       entidadId: cat.id,
       descripcion: `Creo la categoria ${cat.nombre}`,
-      metadata: req.body,
+      metadata: categoryPayload,
     });
     return R.created(res, { category: cat });
   } catch (err) { next(err); }
@@ -598,7 +608,8 @@ router.put('/categories/:id', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), asy
   try {
     const cat = await Category.findByPk(req.params.id);
     if (!cat) return R.notFound(res, 'Categoría no encontrada');
-    await cat.update(req.body);
+    const categoryPayload = pickCategoryFields(req.body);
+    await cat.update(categoryPayload);
     emitAreaUpdate(req, 'categorias', 'categoria_actualizada', {
       id: cat.id,
       nombre: cat.nombre,
@@ -613,7 +624,7 @@ router.put('/categories/:id', requirePermiso(PERMISOS.GESTIONAR_CATEGORIAS), asy
       entidad: 'Category',
       entidadId: cat.id,
       descripcion: `Actualizo la categoria ${cat.nombre}`,
-      metadata: req.body,
+      metadata: categoryPayload,
     });
     return R.ok(res, { category: cat });
   } catch (err) { next(err); }
@@ -758,6 +769,7 @@ router.post('/members/:cedula/grant-access',
         cedula: strip(cedula),
         pinHash: pinTemporal,
         rol: rol || 'member',
+        debeCambiarPin: true,
         ...profilePayload,
         origenRegistro: member ? 'hermandad' : 'manual',
       });
@@ -802,7 +814,24 @@ router.get('/app-users',
   requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
     try {
-      const auths = await AppAuth.findAll({ order: [['cedula', 'ASC']] });
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit || '200', 10), 1), 200);
+      const offset = Math.max(Number.parseInt(req.query.offset || '0', 10), 0);
+      const q = String(req.query.q || '').trim();
+      const normalizedQuery = strip(q);
+      const where = q ? {
+        [Op.or]: [
+          { cedula: { [Op.like]: `%${normalizedQuery}%` } },
+          { nombre: { [Op.like]: `%${q}%` } },
+          { apellido: { [Op.like]: `%${q}%` } },
+          { noAfiliado: { [Op.like]: `%${q}%` } },
+        ],
+      } : {};
+      const { rows: auths, count } = await AppAuth.findAndCountAll({
+        where,
+        order: [['cedula', 'ASC']],
+        limit,
+        offset,
+      });
       const users = await Promise.all(auths.map(async (a) => {
         const member = await memberService.findMemberByCedula(a.cedula);
         const profile = mergedAccessProfile(a, member, {
@@ -817,7 +846,17 @@ router.get('/app-users',
           ...profile,
         };
       }));
-      return R.ok(res, { users, total: users.length });
+      return R.ok(res, { users, total: count, limit, offset });
+    } catch (err) { next(err); }
+  }
+);
+
+router.get('/app-users-stats',
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  async (_req, res, next) => {
+    try {
+      const total = await AppAuth.count();
+      return R.ok(res, { total });
     } catch (err) { next(err); }
   }
 );
@@ -903,6 +942,9 @@ router.patch('/app-users/:cedula/reset-pin',
       const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
       if (!auth) return R.notFound(res, 'Usuario no encontrado');
       auth.pinHash = nuevoPin;
+      auth.debeCambiarPin = true;
+      auth.intentosFallidos = 0;
+      auth.bloqueadoHasta = null;
       await auth.save();
       const member = await memberService.findMemberByCedula(auth.cedula);
       const memberProfile = mergedAccessProfile(auth, member, {

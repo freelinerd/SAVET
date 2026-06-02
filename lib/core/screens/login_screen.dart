@@ -294,7 +294,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: const Padding(
                               padding: EdgeInsets.symmetric(vertical: 4.0),
                               child: Text(
-                                '¿No tiene cuenta? Regístrese',
+                                '¿No tiene cuenta? Solicite acceso',
                                 style: TextStyle(
                                   fontSize: 17,
                                   color: AppColors.primaryNavy,

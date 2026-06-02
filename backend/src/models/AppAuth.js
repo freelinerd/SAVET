@@ -76,6 +76,15 @@ AppAuth.init({
   origenRegistro: {
     type: DataTypes.STRING(30), allowNull: false, defaultValue: 'manual', field: 'origen_registro',
   },
+  debeCambiarPin: {
+    type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'debe_cambiar_pin',
+  },
+  intentosFallidos: {
+    type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, field: 'intentos_fallidos',
+  },
+  bloqueadoHasta: {
+    type: DataTypes.DATE, allowNull: true, field: 'bloqueado_hasta',
+  },
 }, {
   sequelize,
   modelName:  'App_Auth',

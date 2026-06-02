@@ -1,12 +1,13 @@
 const express   = require('express');
 const rateLimit = require('express-rate-limit');
-const { protect } = require('../middleware/auth.middleware');
+const { protect, requirePinChangeComplete } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 
 const router = express.Router();
 
 // Rate limit — 20 mensajes por minuto por usuario
 router.use(protect);
+router.use(requirePinChangeComplete);
 router.use(rateLimit({
   windowMs: 60 * 1000,
   max: 20,

@@ -1,15 +1,21 @@
 const express = require('express');
-const { protect } = require('../middleware/auth.middleware');
+const { protect, requirePinChangeComplete } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const serviceStatus = require('../services/serviceStatus.service');
 
 const router = express.Router();
 
 router.use(protect);
+router.use(requirePinChangeComplete);
 
 router.get('/me', async (req, res, next) => {
   try {
-    const data = await serviceStatus.getMyServiceStatus(req.user.cedula);
+    const data = await serviceStatus.getMyServiceStatus(req.user.cedula, {
+      includePension: true,
+      includeFinancial: false,
+      includeDiscounts: false,
+      includeServices: true,
+    });
     return R.ok(res, data, 'Estado de servicios consultado');
   } catch (err) {
     if (err.statusCode) return R.fail(res, err.message, err.statusCode);

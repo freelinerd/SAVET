@@ -7,7 +7,7 @@ const reqService     = require('../services/request.service');
 const memberService  = require('../services/member.service');
 const Category       = require('../models/Category');
 const AppAuth        = require('../models/AppAuth');
-const { protect } = require('../middleware/auth.middleware');
+const { protect, requirePinChangeComplete } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
 const { strip, format, isValid } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
@@ -49,11 +49,39 @@ authRouter.get('/me', protect, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+authRouter.post('/cambiar-pin',
+  protect,
+  [
+    body('pinActual').matches(/^\d{4}$/).withMessage('PIN temporal invalido'),
+    body('nuevoPin').matches(/^\d{4}$/).withMessage('El nuevo PIN debe tener 4 numeros'),
+    body('confirmarPin').custom((value, { req }) => {
+      if (value !== req.body.nuevoPin) throw new Error('Los PIN no coinciden');
+      return true;
+    }),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return R.badRequest(res, 'Datos invalidos', errors.array());
+      const user = await authService.cambiarPin(
+        req.user.cedula,
+        req.body.pinActual,
+        req.body.nuevoPin
+      );
+      return R.ok(res, { user }, 'PIN actualizado exitosamente');
+    } catch (err) {
+      if (err.statusCode) return R.fail(res, err.message, err.statusCode);
+      next(err);
+    }
+  }
+);
+
 // ================================================================
 // REQUESTS (SOLICITUDES)
 // ================================================================
 const requestRouter = express.Router();
 requestRouter.use(protect);
+requestRouter.use(requirePinChangeComplete);
 
 requestRouter.get('/', async (req, res, next) => {
   try {
@@ -220,7 +248,12 @@ userRouter.post('/', async (req, res, next) => {
     if (yaExiste) return R.badRequest(res, 'Esta cédula ya tiene acceso registrado');
 
     if (rol && rol !== 'member') return R.badRequest(res, 'Rol de app invalido');
-    const auth = await AppAuth.create({ cedula, pinHash: pin, rol: 'member' });
+    const auth = await AppAuth.create({
+      cedula,
+      pinHash: pin,
+      rol: 'member',
+      debeCambiarPin: true,
+    });
     const miembro = await memberService.findMemberByCedula(cedula);
 
     return R.created(res, {
@@ -254,6 +287,9 @@ userRouter.patch('/:cedula/reset-pin', async (req, res, next) => {
     if (!auth) return R.notFound(res, 'Usuario no encontrado');
 
     auth.pinHash = nuevoPin; // el hook beforeUpdate lo hashea
+    auth.debeCambiarPin = true;
+    auth.intentosFallidos = 0;
+    auth.bloqueadoHasta = null;
     await auth.save();
     return R.ok(res, null, 'PIN actualizado exitosamente');
   } catch (err) { next(err); }
@@ -264,6 +300,7 @@ userRouter.patch('/:cedula/reset-pin', async (req, res, next) => {
 // ================================================================
 const chatRouter = express.Router();
 chatRouter.use(protect);
+chatRouter.use(requirePinChangeComplete);
 chatRouter.use(rateLimit({
   windowMs: 60 * 1000, max: 20,
   keyGenerator: (req) => req.user?.cedula || req.ip,

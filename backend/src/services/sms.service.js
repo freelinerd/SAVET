@@ -8,6 +8,15 @@ const normalizePhone = (raw) => {
   return digits.length >= 10 ? `+${digits}` : null;
 };
 
+const REGISTRATION_ASSISTANCE_MESSAGE =
+  'Para crear su acceso, llame al (809) 682-8266 o visite la Hermandad. Un representante validara sus datos y le entregara un PIN temporal.';
+
+const smsProvider = () =>
+  String(process.env.SMS_PROVIDER || 'disabled').trim().toLowerCase();
+
+const isSmsVerificationEnabled = () =>
+  !['', 'disabled', 'off', 'none'].includes(smsProvider());
+
 const maskPhone = (raw) => {
   const digits = String(raw || '').replace(/\D/g, '');
   if (digits.length < 4) return 'telefono registrado';
@@ -47,16 +56,23 @@ const sendTwilioSms = async ({ to, body }) => {
 };
 
 const sendVerificationSms = async ({ to, code, nombre }) => {
+  const provider = smsProvider();
+  if (!isSmsVerificationEnabled()) {
+    throw new Error(REGISTRATION_ASSISTANCE_MESSAGE);
+  }
+
   const phone = normalizePhone(to);
   if (!phone) {
     throw new Error('El miembro no tiene un telefono valido registrado');
   }
 
   const body = `Hermandad SAVET: su codigo de verificacion es ${code}. Expira en 10 minutos.`;
-  const provider = (process.env.SMS_PROVIDER || 'console').toLowerCase();
-
   if (provider === 'twilio') {
     return sendTwilioSms({ to: phone, body });
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SMS_PROVIDER debe configurarse con un proveedor real en produccion');
   }
 
   console.log(`[sms:${provider}] Codigo SAVET para ${nombre || phone} (${maskPhone(phone)}): ${code}`);
@@ -64,6 +80,8 @@ const sendVerificationSms = async ({ to, code, nombre }) => {
 };
 
 module.exports = {
+  REGISTRATION_ASSISTANCE_MESSAGE,
+  isSmsVerificationEnabled,
   normalizePhone,
   maskPhone,
   sendVerificationSms,

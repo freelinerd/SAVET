@@ -133,6 +133,11 @@ app.use((req, res, next) => {
   const isPublicApiPath = pathName.startsWith('/api/');
   const isBlockedPublicPath =
     pathName.startsWith('/api/admin') ||
+    pathName.startsWith('/api/registro/admin') ||
+    (pathName === '/api/emergencias' && req.method !== 'POST') ||
+    pathName.startsWith('/api/emergencias/') ||
+    pathName.startsWith('/api/telemedicina/admin') ||
+    (req.method === 'PUT' && pathName.startsWith('/api/telemedicina/')) ||
     pathName.startsWith('/admin') ||
     pathName.startsWith('/assets') ||
     pathName.startsWith('/socket.io');
@@ -158,7 +163,8 @@ app.get('/api/health', (_req, res) => {
 // ── Rate Limiting ─────────────────────────────────────────────────
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100
+  max: 100,
+  skip: (req) => req.method === 'POST' && req.path === '/emergencias',
 });
 app.use('/api/', limiter);
 

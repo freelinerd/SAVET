@@ -14,6 +14,9 @@ const appAuthProfileColumns = {
   fecha_nacimiento: { type: DataTypes.DATEONLY, allowNull: true },
   fecha_ingreso: { type: DataTypes.DATEONLY, allowNull: true },
   origen_registro: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'manual' },
+  debe_cambiar_pin: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  intentos_fallidos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  bloqueado_hasta: { type: DataTypes.DATE, allowNull: true },
 };
 
 async function addColumnsIfMissing(sequelize, tableName, columnDefinitions) {

@@ -4,7 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../models/user_model.dart';
 
 class AuthDataSource {
-  final _api     = ApiClient.instance;
+  final _api = ApiClient.instance;
   final _storage = TokenStorage.instance;
 
   /// Login — guarda token, userId, role y cédula de forma segura.
@@ -16,13 +16,13 @@ class AuthDataSource {
     );
 
     final token = data['token'] as String;
-    final user  = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+    final user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
 
     // Guardar todos los datos de sesión cifrados en el dispositivo
     await _storage.saveAll(
-      token:  token,
+      token: token,
       userId: user.id,
-      role:   user.rol,
+      role: user.rol,
       cedula: user.cedula,
     );
 
@@ -32,6 +32,16 @@ class AuthDataSource {
   /// Obtiene el perfil del usuario autenticado desde el backend.
   Future<UserModel> getMe() async {
     final data = await _api.get(ApiEndpoints.me);
+    return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  /// Cambia el PIN temporal antes de permitir el uso normal de la app.
+  Future<UserModel> changePin(String pinActual, String nuevoPin) async {
+    final data = await _api.post(ApiEndpoints.changePin, {
+      'pinActual': pinActual,
+      'nuevoPin': nuevoPin,
+      'confirmarPin': nuevoPin,
+    });
     return UserModel.fromJson(data['user'] as Map<String, dynamic>);
   }
 

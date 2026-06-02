@@ -6,7 +6,13 @@ const AppAuth            = require('../models/AppAuth');
 const AppVerificationCode = require('../models/AppVerificationCode');
 const { findMemberByCedula } = require('./member.service');
 const { strip, format }  = require('../utils/cedula');
-const { normalizePhone, maskPhone, sendVerificationSms } = require('./sms.service');
+const {
+  REGISTRATION_ASSISTANCE_MESSAGE,
+  isSmsVerificationEnabled,
+  normalizePhone,
+  maskPhone,
+  sendVerificationSms,
+} = require('./sms.service');
 
 const CODE_TTL_MINUTES = 10;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -85,6 +91,10 @@ const validarCedula = async (cedula) => {
  * No crea acceso todavia: solo verifica posesion del telefono.
  */
 const solicitarCodigo = async (cedula, ipSolicitud) => {
+  if (!isSmsVerificationEnabled()) {
+    throw { statusCode: 410, message: REGISTRATION_ASSISTANCE_MESSAGE };
+  }
+
   const cedulaStripped = strip(cedula);
   const miembro = await findMemberByCedula(cedulaStripped);
   if (!miembro) throw { statusCode: 404, message: 'Cedula no encontrada en la Hermandad.' };
@@ -158,7 +168,7 @@ const solicitarCodigo = async (cedula, ipSolicitud) => {
     mensaje: `Enviamos un codigo al telefono terminado en ${telefono.slice(-4)}.`,
   };
 
-  if (process.env.DEV_MODE === 'true' || process.env.NODE_ENV !== 'production') {
+  if (process.env.DEV_MODE === 'true' && process.env.NODE_ENV !== 'production') {
     response.codigoPrueba = code;
   }
 
@@ -169,6 +179,10 @@ const solicitarCodigo = async (cedula, ipSolicitud) => {
  * Confirma el codigo SMS y crea el acceso movil inmediatamente.
  */
 const confirmarCodigoYCrearCuenta = async (cedula, codigo, pin, ipSolicitud) => {
+  if (!isSmsVerificationEnabled()) {
+    throw { statusCode: 410, message: REGISTRATION_ASSISTANCE_MESSAGE };
+  }
+
   const cedulaStripped = strip(cedula);
 
   const verification = await AppVerificationCode.findOne({

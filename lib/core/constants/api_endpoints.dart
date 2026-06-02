@@ -20,6 +20,7 @@ class ApiEndpoints {
   // Auth
   static const String login = '/auth/login';
   static const String me = '/auth/me';
+  static const String changePin = '/auth/cambiar-pin';
 
   // Usuarios
   static const String profile = '/users/profile';

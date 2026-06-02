@@ -1,8 +1,10 @@
 const express    = require('express');
+const rateLimit  = require('express-rate-limit');
 const { body, validationResult } = require('express-validator');
 const Emergencia   = require('../models/Emergencia');
 const Telemedicina = require('../models/Telemedicina');
-const { protect }      = require('../middleware/auth.middleware');
+const AppAuth      = require('../models/AppAuth');
+const { protect, requirePinChangeComplete } = require('../middleware/auth.middleware');
 const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middleware/admin.middleware');
 const { PERMISOS } = require('../utils/permisos');
 const { findMemberByCedula } = require('../services/member.service');
@@ -11,16 +13,43 @@ const { format } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
 const { logAdminAction } = require('../utils/audit');
 
+const sosLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => req.user?.cedula || req.ip,
+  message: { ok: false, message: 'Recibimos varias alertas seguidas. El equipo ya fue notificado.' },
+});
+
+const getContactProfile = async (cedula) => {
+  const [auth, miembro] = await Promise.all([
+    AppAuth.findOne({ where: { cedula } }),
+    findMemberByCedula(cedula),
+  ]);
+  return {
+    nombre: miembro
+      ? `${miembro.nombre} ${miembro.apellido}`.trim()
+      : `${auth?.nombre || ''} ${auth?.apellido || ''}`.trim() || cedula,
+    telefono: auth?.telefono || miembro?.telefono || null,
+    telefono2: auth?.telefono2 || miembro?.telefono2 || null,
+  };
+};
+
 // ================================================================
 // EMERGENCIAS — /api/emergencias
 // ================================================================
 const emergenciasRouter = express.Router();
 
 // POST /api/emergencias — miembro activa el botón SOS
-emergenciasRouter.post('/', protect,
+emergenciasRouter.post('/', protect, sosLimiter,
   [
-    body('latitud').isFloat().withMessage('Latitud inválida'),
-    body('longitud').isFloat().withMessage('Longitud inválida'),
+    body('latitud').optional({ nullable: true }).isFloat({ min: -90, max: 90 }),
+    body('longitud').optional({ nullable: true }).isFloat({ min: -180, max: 180 }),
+    body().custom((_value, { req }) => {
+      const hasLatitud = req.body.latitud !== null && req.body.latitud !== undefined;
+      const hasLongitud = req.body.longitud !== null && req.body.longitud !== undefined;
+      if (hasLatitud !== hasLongitud) throw new Error('Envie ambas coordenadas o ninguna');
+      return true;
+    }),
   ],
   async (req, res, next) => {
     try {
@@ -28,7 +57,11 @@ emergenciasRouter.post('/', protect,
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
 
       const { latitud, longitud } = req.body;
-      const urlMapa = `https://www.google.com/maps?q=${latitud},${longitud}`;
+      const hasCoordinates = latitud !== null && latitud !== undefined &&
+        longitud !== null && longitud !== undefined;
+      const urlMapa = hasCoordinates
+        ? `https://www.google.com/maps?q=${latitud},${longitud}`
+        : null;
 
       const alerta = await Emergencia.create({
         cedulaUsuario: req.user.cedula,
@@ -41,17 +74,18 @@ emergenciasRouter.post('/', protect,
       // Log en consola para el equipo logístico
       console.log(`\n🚨 ALERTA SOS — ${new Date().toLocaleString('es-DO')}`);
       console.log(`   Miembro : ${req.user.cedula}`);
-      console.log(`   Ubicación: ${urlMapa}\n`);
+      console.log(`   Ubicación: ${urlMapa || 'no disponible'}\n`);
 
       // ── 🔴 WEBSOCKETS: Emitir la alerta al Panel Web en tiempo real ──
-      const miembro = await findMemberByCedula(req.user.cedula);
-      const nombreCompleto = miembro ? `${miembro.nombre} ${miembro.apellido}` : req.user.cedula;
+      const contacto = await getContactProfile(req.user.cedula);
+      const nombreCompleto = contacto.nombre;
 
       emitAreaUpdate(req, 'emergencias', 'emergencia_creada', {
         id: alerta.id,
         nombre: nombreCompleto,
         cedula: req.user.cedula,
         urlMapa: alerta.urlMapa,
+        telefono: contacto.telefono,
         creadaEn: alerta.created_at,
       }, {
         tipo: 'critical',
@@ -88,12 +122,13 @@ emergenciasRouter.get('/',
 
     // Enriquecer con datos del miembro
     const enriched = await Promise.all(alertas.map(async (a) => {
-      const miembro = await findMemberByCedula(a.cedulaUsuario);
+      const contacto = await getContactProfile(a.cedulaUsuario);
       return {
         id:              a.id,
         cedula:          format(a.cedulaUsuario),
-        nombre:          miembro ? `${miembro.nombre} ${miembro.apellido}` : a.cedulaUsuario,
-        telefono:        miembro?.telefono || null,
+        nombre:          contacto.nombre,
+        telefono:        contacto.telefono,
+        telefono2:       contacto.telefono2,
         latitud:         a.latitud,
         longitud:        a.longitud,
         urlMapa:         a.urlMapa,
@@ -129,7 +164,9 @@ emergenciasRouter.put('/:id/resolver',
         estado:           req.body.estado,
         notasResolucion:  req.body.notas || '',
         atendidaPor:      req.admin.codigoHVP,
-        resueltaEn:       new Date(),
+        resueltaEn:       ['resuelta', 'falsa_alarma'].includes(req.body.estado)
+          ? new Date()
+          : null,
       });
 
       emitAreaUpdate(req, 'emergencias', 'emergencia_actualizada', {
@@ -160,7 +197,7 @@ emergenciasRouter.put('/:id/resolver',
 const telemedicinaRouter = express.Router();
 
 // POST /api/telemedicina — miembro solicita consulta
-telemedicinaRouter.post('/', protect,
+telemedicinaRouter.post('/', protect, requirePinChangeComplete,
   [
     body('tipoConsulta').isIn(['Videollamada', 'Llamada telefónica', 'Consulta presencial'])
       .withMessage('Tipo de consulta inválido'),
@@ -204,7 +241,7 @@ telemedicinaRouter.post('/', protect,
 );
 
 // GET /api/telemedicina/mis-consultas — miembro ve sus consultas
-telemedicinaRouter.get('/mis-consultas', protect, async (req, res, next) => {
+telemedicinaRouter.get('/mis-consultas', protect, requirePinChangeComplete, async (req, res, next) => {
   try {
     const consultas = await Telemedicina.findAll({
       where:  { cedulaUsuario: req.user.cedula },
@@ -231,12 +268,12 @@ telemedicinaRouter.get('/admin',
     });
 
     const enriched = await Promise.all(consultas.map(async (c) => {
-      const miembro = await findMemberByCedula(c.cedulaUsuario);
+      const contacto = await getContactProfile(c.cedulaUsuario);
       return {
         ...c.toJSON(),
         cedula:   format(c.cedulaUsuario),
-        nombre:   miembro ? `${miembro.nombre} ${miembro.apellido}` : c.cedulaUsuario,
-        telefono: miembro?.telefono || null,
+        nombre:   contacto.nombre,
+        telefono: contacto.telefono,
       };
     }));
 

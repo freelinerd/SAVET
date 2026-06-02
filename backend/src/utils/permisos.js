@@ -113,8 +113,6 @@ const ROLES = {
       PERMISOS.VER_MIEMBROS,
       PERMISOS.VER_SERVICIOS_MIEMBROS,
       PERMISOS.VER_PENSION_MIEMBROS,
-      PERMISOS.VER_DESCUENTOS_MIEMBROS,
-      PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS,
     ],
     departamento: 'Beneficios y Pagos',
   },
@@ -144,6 +142,10 @@ const calcularPermisos = (rol, permisosAgregados = [], permisosRemovidos = []) =
   const base = ROLES[rol]?.permisos || [];
   const set  = new Set([...base, ...expandLegacyPermissions(permisosAgregados)]);
   expandLegacyPermissions(permisosRemovidos).forEach(p => set.delete(p));
+  if (rol !== 'superadmin') {
+    set.delete(PERMISOS.VER_DESCUENTOS_MIEMBROS);
+    set.delete(PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS);
+  }
   return [...set];
 };
 

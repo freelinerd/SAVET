@@ -49,45 +49,6 @@ class _EmergencyDialogState extends State<EmergencyDialog> {
     return result == true;
   }
 
-  Future<void> _mostrarAjustes(String mensaje,
-      {required bool appSettings}) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          'Permiso de ubicacion',
-          style: TextStyle(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Text(
-          mensaje,
-          style: const TextStyle(fontSize: 17, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Ahora no'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              if (appSettings) {
-                await LocationPermissionService.instance.openAppSettings();
-              } else {
-                await LocationPermissionService.instance.openLocationSettings();
-              }
-            },
-            child: const Text('Abrir ajustes'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _enviarSOS(dynamic controller) async {
     controller.loading();
 
@@ -96,20 +57,20 @@ class _EmergencyDialogState extends State<EmergencyDialog> {
 
     if (location.status == LocationRequestStatus.deniedForever) {
       controller.reset();
-      await _mostrarAjustes(
-        'La ubicacion esta bloqueada para SAVET. Abra Ajustes, entre a Ubicacion y seleccione "Mientras se usa la app".',
-        appSettings: true,
+      final continuar = await _confirmarEnvioSinUbicacion(
+        'La ubicacion esta bloqueada para SAVET. Puede enviar la alerta ahora sin coordenadas. Luego puede habilitar el permiso desde Ajustes.',
       );
-      return;
+      if (!continuar) return;
+      controller.loading();
     }
 
     if (location.status == LocationRequestStatus.servicesDisabled) {
       controller.reset();
-      await _mostrarAjustes(
-        'El GPS del telefono esta apagado. Encienda la ubicacion para que el equipo pueda encontrarle con mayor rapidez.',
-        appSettings: false,
+      final continuar = await _confirmarEnvioSinUbicacion(
+        'El GPS del telefono esta apagado. Puede enviar la alerta ahora sin coordenadas. El equipo usara su informacion de contacto.',
       );
-      return;
+      if (!continuar) return;
+      controller.loading();
     }
 
     if (location.status == LocationRequestStatus.denied ||
@@ -124,8 +85,8 @@ class _EmergencyDialogState extends State<EmergencyDialog> {
 
     try {
       await ApiClient.instance.post('/emergencias', {
-        'latitud': location.position?.latitude ?? 0.0,
-        'longitud': location.position?.longitude ?? 0.0,
+        'latitud': location.position?.latitude,
+        'longitud': location.position?.longitude,
       });
 
       HapticFeedback.heavyImpact();
@@ -210,8 +171,7 @@ class _EmergencyDialogState extends State<EmergencyDialog> {
             backgroundColor: const Color(0xFFF5F5F5),
             toggleColor: AppColors.accentRed,
             icon: const Icon(Icons.arrow_forward_ios, color: Colors.white),
-            loadingIcon:
-                const CircularProgressIndicator(color: Colors.white),
+            loadingIcon: const CircularProgressIndicator(color: Colors.white),
             successIcon: const Icon(Icons.check, color: Colors.white),
             action: _enviarSOS,
             child: const Text(

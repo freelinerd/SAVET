@@ -139,6 +139,10 @@ const encounterValidation = [
     .trim()
     .isLength({ min: 3, max: 4000 })
     .withMessage('Motivo de consulta requerido'),
+  body('medicoNombre')
+    .trim()
+    .isLength({ min: 3, max: 180 })
+    .withMessage('Medico responsable requerido'),
   body('telemedicinaId').optional({ checkFalsy: true }).isInt({ min: 1 }),
   body('fechaConsulta').optional({ checkFalsy: true }).isISO8601(),
   body('temperatura').optional({ checkFalsy: true }).isFloat({ min: 25, max: 50 }),
