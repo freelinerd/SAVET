@@ -2306,13 +2306,21 @@
     function doLogout() {
       if (socket) { socket.disconnect(); socket = null; }
       if (sosAudio) { sosAudio.pause(); sosAudio.currentTime = 0; }
+      clearTimeout(inactivityTimer);
       resetAllSectionStates();
       token = null;
       currentUser = null;
       localStorage.removeItem('herm_token');
+      document.getElementById('login-pin').value = '';
+      document.getElementById('login-pin').type = 'password';
+      document.getElementById('login-error').classList.remove('visible');
+      ['cp-actual', 'cp-nueva', 'cp-confirmar'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
       document.getElementById('change-password-overlay').style.display = 'none';
       document.getElementById('app').style.display = 'none';
       document.getElementById('login-page').style.display = 'flex';
+      document.getElementById('login-pin').focus();
     }
     function togglePassword() {
       const input = document.getElementById('u-pin') || document.getElementById('login-pin');
