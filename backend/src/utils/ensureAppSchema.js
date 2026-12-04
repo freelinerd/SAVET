@@ -54,4 +54,17 @@ async function ensureAppSchema(sequelize) {
   return [...addedAuthColumns, ...addedEmergenciaColumns];
 }
 
-module.exports = { ensureAppSchema, addColumnsIfMissing, appAuthProfileColumns, emergenciaColumns };
+async function verifyAppSchema(sequelize) {
+  const query = sequelize.getQueryInterface();
+  for (const model of Object.values(sequelize.models)) {
+    const tableName = model.getTableName();
+    const columns = await query.describeTable(tableName);
+    const fields = Object.values(model.rawAttributes)
+      .filter(attribute => attribute.type.key !== 'VIRTUAL')
+      .map(attribute => attribute.field);
+    const missing = fields.filter(field => !Object.hasOwn(columns, field));
+    if (missing.length) throw new Error(`Faltan columnas en ${tableName}: ${missing.join(', ')}`);
+  }
+}
+
+module.exports = { ensureAppSchema, verifyAppSchema, addColumnsIfMissing, appAuthProfileColumns, emergenciaColumns };

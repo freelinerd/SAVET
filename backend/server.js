@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: process.env.SAVET_ENV_FILE });
 const { readQaConfig, createQaAccess } = require('./src/config/qa');
 const qaConfig = readQaConfig();
 const qaAccess = qaConfig && createQaAccess(qaConfig.viewPassword);
@@ -12,7 +12,7 @@ const helmet    = require('helmet');
 const morgan    = require('morgan');
 const rateLimit = require('express-rate-limit');
 
-const { connectDB, sequelize } = require('./src/config/database');
+const { connectDB, sequelize, hermandadSequelize, discountsSequelize } = require('./src/config/database');
 const AdminUser = require('./src/models/AdminUser');
 require('./src/models/AdminAuditLog');
 require('./src/models/AppServiceSubscription');
@@ -28,7 +28,8 @@ const registroRouter = require('./src/routes/registro.routes');
 const serviceStatusRouter = require('./src/routes/service-status.routes');
 const medicalRouter = require('./src/routes/medical.routes');
 const errorMiddleware = require('./src/middleware/error.middleware');
-const { ensureAppSchema } = require('./src/utils/ensureAppSchema');
+const { ensureAppSchema, verifyAppSchema } = require('./src/utils/ensureAppSchema');
+const releaseTag = process.env.SAVET_RELEASE || '';
 
 const app = express();
 const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '1', 10);
@@ -191,6 +192,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'SAVET API',
+    ...(releaseTag ? { release: releaseTag } : {}),
     timestamp: new Date().toISOString(),
   });
 });
@@ -231,10 +233,25 @@ app.use(errorMiddleware);
 // ── Arranque ──────────────────────────────────────────────────────
 const start = async () => {
   try {
+    const checkSchema = process.argv.includes('--check-schema');
+    if (releaseTag || checkSchema) {
+      if (!/^prod-v\d+\.\d+\.\d+$/.test(releaseTag) ||
+          process.env.DEV_MODE !== 'false' || qaConfig || process.env.NODE_ENV !== 'production') {
+        throw new Error('La actualizacion administrada requiere entorno de produccion y una version prod-vX.Y.Z');
+      }
+    }
     await connectDB();
-    await sequelize.sync({ alter: false, force: false });
-    const addedColumns = await ensureAppSchema(sequelize);
-    if (addedColumns.length) console.log(`Columnas App_* agregadas: ${addedColumns.join(', ')}`);
+    if (releaseTag) {
+      await verifyAppSchema(sequelize);
+      if (checkSchema) {
+        await Promise.all([...new Set([sequelize, hermandadSequelize, discountsSequelize])].map(db => db.close()));
+        return;
+      }
+    } else {
+      await sequelize.sync({ alter: false, force: false });
+      const addedColumns = await ensureAppSchema(sequelize);
+      if (addedColumns.length) console.log(`Columnas App_* agregadas: ${addedColumns.join(', ')}`);
+    }
     if (qaConfig) {
       const { bootstrapQa } = require('./src/utils/bootstrapQa');
       await bootstrapQa(sequelize, qaConfig);

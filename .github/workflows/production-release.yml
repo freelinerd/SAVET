@@ -1,0 +1,62 @@
+name: SAVET production package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New version number (X.Y.Z); generates a draft, not a deploy"
+        required: true
+        type: string
+  push:
+    branches: [qa]
+    paths:
+      - '.github/workflows/production-release.yml'
+      - 'deploy/production/**'
+      - 'backend/server.js'
+      - 'backend/src/utils/ensureAppSchema.js'
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    uses: ./.github/workflows/qa.yml
+  package:
+    needs: qa
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployer and package the tested commit
+        shell: pwsh
+        env:
+          RELEASE_TAG: prod-v${{ inputs.version || '0.0.0' }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Production drafts must be built from main.'
+          }
+          ./deploy/production/Test-SavetUpdater.ps1
+          ./deploy/production/New-SavetPackage.ps1 -Tag $env:RELEASE_TAG -Commit $env:GITHUB_SHA -OutputDirectory ./release-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: savet-windows-package
+          path: release-output/*.zip
+          if-no-files-found: error
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: savet-production-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: savet-windows-package
+      - name: Create release draft for manual review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: prod-v${{ inputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" > /dev/null
+          gh release create "$RELEASE_TAG" "savet-$RELEASE_TAG.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --title "SAVET $RELEASE_TAG" --notes "Validated commit: $GITHUB_SHA. Approve and publish only in the production maintenance window." --draft
