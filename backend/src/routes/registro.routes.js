@@ -150,8 +150,7 @@ router.get('/admin/pendientes',
   requirePermiso(PERMISOS.VER_REGISTROS),
   async (req, res, next) => {
   try {
-    const estado = req.query.estado || 'pendiente';
-    const lista  = await registroService.listarSolicitudes(estado === 'todas' ? null : estado);
+    const lista = await registroService.listarSolicitudes(req.query.estado || 'pendiente');
     return R.ok(res, { solicitudes: lista, total: lista.length });
   } catch (err) { next(err); }
 });

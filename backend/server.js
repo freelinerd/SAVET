@@ -1,4 +1,7 @@
 require('dotenv').config();
+const { readQaConfig, createQaAccess } = require('./src/config/qa');
+const qaConfig = readQaConfig();
+const qaAccess = qaConfig && createQaAccess(qaConfig.viewPassword);
 const express   = require('express');
 const http      = require('http');
 const path      = require('path');
@@ -30,10 +33,12 @@ const { ensureAppSchema } = require('./src/utils/ensureAppSchema');
 const app = express();
 const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '1', 10);
 app.set('trust proxy', Number.isFinite(trustProxyHops) && trustProxyHops > 0 ? trustProxyHops : 1);
+if (qaAccess) app.use(qaAccess.middleware);
 
 //  WEBSOCKETS: Envolver Express en HTTP e iniciar Socket.io ──
 const server = http.createServer(app);
 const io = new Server(server, {
+  ...(qaAccess ? { allowRequest: (req, done) => done(null, qaAccess.allows(req)) } : {}),
   cors: {
     origin: '*', // Ajusta según tus necesidades de CORS
     methods: ["GET", "POST"]
@@ -117,40 +122,70 @@ app.use(cors({
 app.use(express.json());
 app.use(morgan('dev'));
 
-// Acceso publico para la app movil:
-// si Cloudflare Tunnel publica savet.veteranosrd.com contra este servidor,
-// solo debe exponer rutas /api no administrativas. El panel queda interno.
-const publicApiHosts = (process.env.PUBLIC_API_HOSTS || '')
+// Acceso publico por Cloudflare Tunnel.
+// PUBLIC_API_HOSTS expone la API para la app movil.
+// PUBLIC_PANEL_HOSTS expone tambien el panel web y sus APIs administrativas.
+// Si PUBLIC_PANEL_HOSTS no existe en el .env actual, se permite el panel en los
+// mismos hosts de PUBLIC_API_HOSTS para mantener compatible el despliegue actual.
+const parseHosts = (value = '') => value
   .split(',')
   .map(h => h.trim().toLowerCase())
   .filter(Boolean);
 
+const publicApiHosts = parseHosts(process.env.PUBLIC_API_HOSTS || '');
+const publicPanelHosts = parseHosts(
+  Object.prototype.hasOwnProperty.call(process.env, 'PUBLIC_PANEL_HOSTS')
+    ? process.env.PUBLIC_PANEL_HOSTS
+    : process.env.PUBLIC_API_HOSTS || ''
+);
+
+const isMobilePublicApiPath = (pathName, method) => {
+  if (!pathName.startsWith('/api/')) return false;
+  if (pathName === '/api/health') return true;
+  if (pathName.startsWith('/api/auth')) return true;
+  if (pathName.startsWith('/api/requests')) return true;
+  if (pathName.startsWith('/api/categories')) return true;
+  if (pathName.startsWith('/api/users')) return true;
+  if (pathName.startsWith('/api/chat')) return true;
+  if (pathName.startsWith('/api/service-status')) return true;
+  if (pathName.startsWith('/api/registro') && !pathName.startsWith('/api/registro/admin')) return true;
+  if (pathName === '/api/emergencias' && method === 'POST') return true;
+  if (pathName.startsWith('/api/telemedicina') && !pathName.startsWith('/api/telemedicina/admin')) return true;
+  return false;
+};
+
+const isPanelPath = pathName =>
+  pathName === '/' ||
+  pathName === '/admin' ||
+  pathName.startsWith('/admin/') ||
+  pathName.startsWith('/assets/') ||
+  pathName.startsWith('/socket.io') ||
+  pathName === '/favicon.ico';
+
 app.use((req, res, next) => {
   const host = req.hostname?.toLowerCase();
-  if (!host || !publicApiHosts.includes(host)) return next();
+  if (!host) return next();
 
   const pathName = req.path.toLowerCase();
-  const isPublicApiPath = pathName.startsWith('/api/');
-  const isBlockedPublicPath =
-    pathName.startsWith('/api/admin') ||
-    pathName.startsWith('/api/registro/admin') ||
-    (pathName === '/api/emergencias' && req.method !== 'POST') ||
-    pathName.startsWith('/api/emergencias/') ||
-    pathName.startsWith('/api/telemedicina/admin') ||
-    (req.method === 'PUT' && pathName.startsWith('/api/telemedicina/')) ||
-    pathName.startsWith('/admin') ||
-    pathName.startsWith('/assets') ||
-    pathName.startsWith('/socket.io');
+  const isPublicApiHost = publicApiHosts.includes(host);
+  const isPublicPanelHost = publicPanelHosts.includes(host);
 
-  if (!isPublicApiPath || isBlockedPublicPath) {
+  if (!isPublicApiHost && !isPublicPanelHost) return next();
+
+  if (isPublicPanelHost) {
+    if (pathName === '/') return res.redirect(302, '/admin/');
+    if (isPanelPath(pathName) || pathName.startsWith('/api/')) return next();
     return res.status(404).json({ ok: false, message: 'Ruta no disponible en acceso publico' });
   }
 
-  return next();
+  if (isMobilePublicApiPath(pathName, req.method)) return next();
+
+  return res.status(404).json({ ok: false, message: 'Ruta no disponible en acceso publico' });
 });
 
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
 app.use('/assets', express.static(path.join(__dirname, '../assets')));
+app.get('/', (_req, res) => res.redirect(302, '/admin/'));
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -173,7 +208,9 @@ app.use('/api/auth',       authRouter);
 app.use('/api/requests',   requestRouter);
 app.use('/api/categories', categoryRouter);
 app.use('/api/users',      userRouter);
-app.use('/api/chat',       chatRouter);
+app.use('/api/chat', qaConfig
+  ? (_req, res) => res.status(503).json({ ok: false, message: 'Chat externo desactivado en QA' })
+  : chatRouter);
 app.use('/api/emergencias',  emergenciasRouter);
 app.use('/api/telemedicina', telemedicinaRouter);
 app.use('/api/service-status', serviceStatusRouter);
@@ -198,6 +235,10 @@ const start = async () => {
     await sequelize.sync({ alter: false, force: false });
     const addedColumns = await ensureAppSchema(sequelize);
     if (addedColumns.length) console.log(`Columnas App_* agregadas: ${addedColumns.join(', ')}`);
+    if (qaConfig) {
+      const { bootstrapQa } = require('./src/utils/bootstrapQa');
+      await bootstrapQa(sequelize, qaConfig);
+    }
     console.log('Tablas App_* verificadas');
 
     const PORT = process.env.PORT || 3000;

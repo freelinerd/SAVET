@@ -1,6 +1,6 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
-const Category      = require('./Category');
+const Category      = require('./category');
 
 /**
  * App_Solicitudes — tabla que NOSOTROS creamos en la DB de ellos.

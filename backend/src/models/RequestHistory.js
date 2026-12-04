@@ -1,6 +1,6 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
-const Request       = require('./Request');
+const Request       = require('./request');
 
 /**
  * App_Solicitudes_Historial — auditoría completa de cambios de estado.

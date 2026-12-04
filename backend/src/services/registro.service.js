@@ -1,5 +1,6 @@
 const bcrypt             = require('bcryptjs');
 const { Op }             = require('sequelize');
+const { choiceCondition, readChoices } = require('../utils/queryChoices');
 const { sequelize }      = require('../config/database');
 const RegistroSolicitud  = require('../models/RegistroSolicitud');
 const AppAuth            = require('../models/AppAuth');
@@ -350,8 +351,9 @@ const rechazarSolicitud = async (id, adminHVP, motivo) => {
  * Admins sin departamento o superadmins ven todas.
  */
 const listarSolicitudes = async (estado = null) => {
-  const where = {};
-  if (estado) where.estado = estado;
+  const states = readChoices(estado);
+  const condition = states.includes('todas') ? undefined : choiceCondition(states);
+  const where = condition === undefined ? {} : { estado: condition };
 
   const solicitudes = await RegistroSolicitud.findAll({
     where,

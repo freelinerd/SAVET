@@ -28,10 +28,12 @@ let hermandadSequelize;
 let discountsSequelize;
 
 if (isDev) {
+  // Managed QA can use the provider's private database connection.
+  const qaPrivate = process.env.QA_MODE === 'true' && process.env.QA_DATABASE_PRIVATE === 'true';
   sequelize = new Sequelize(process.env.DATABASE_URL, {
     dialect: 'postgres',
     dialectOptions: {
-      ssl: { require: true, rejectUnauthorized: false },
+      ssl: qaPrivate ? false : { require: true, rejectUnauthorized: false },
     },
     logging,
   });

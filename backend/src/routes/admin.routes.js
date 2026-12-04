@@ -1,17 +1,23 @@
 const express  = require('express');
 const crypto   = require('crypto');
 const { Op }   = require('sequelize');
+const { choiceCondition, readChoices, whereChoices } = require('../utils/queryChoices');
 const { body, validationResult } = require('express-validator');
 const adminAuthService = require('../services/admin.auth.service');
 const AdminUser        = require('../models/AdminUser');
 const AdminAuditLog    = require('../models/AdminAuditLog');
 const AppAuth          = require('../models/AppAuth');
-const Category         = require('../models/Category');
+const Category         = require('../models/category');
 const memberService    = require('../services/member.service');
 const memberDossier    = require('../services/memberDossier.service');
 const reqService       = require('../services/request.service');
 const { protectAdmin, requireAdminRole, requirePermiso, requireAnyPermiso, checkPasswordChange } = require('../middleware/admin.middleware');
-const { PERMISOS, ROLES, calcularPermisos } = require('../utils/permisos');
+const {
+  PERMISOS,
+  ROLES,
+  PERMISOS_SOLO_SUPERADMIN,
+  calcularPermisos,
+} = require('../utils/permisos');
 const R = require('../utils/response');
 const { format, strip, isValid } = require('../utils/cedula');
 const { emitAreaUpdate, emitToAdmin } = require('../utils/realtime');
@@ -51,6 +57,11 @@ const cleanText = (value) => {
 const cleanPermissionList = (values = []) => {
   if (!Array.isArray(values)) return [];
   return [...new Set(values.filter(value => allowedPermissions.has(value)))];
+};
+
+const invalidPermissions = (values = []) => {
+  if (!Array.isArray(values)) return ['El valor debe ser una lista'];
+  return [...new Set(values.filter(value => !allowedPermissions.has(value)))];
 };
 
 const canManageAdminTarget = (req, admin) =>
@@ -210,9 +221,12 @@ router.get('/sistema/permisos',
   requireAdminRole('superadmin'),
   requirePermiso(PERMISOS.GESTIONAR_PERMISOS),
   (_, res) => {
-  return R.ok(res, { permisos: Object.entries(PERMISOS).map(([key, val]) => ({
+  return R.ok(res, { permisos: Object.entries(PERMISOS)
+    .filter(([, val]) => val !== PERMISOS.GESTIONAR_ACCESOS)
+    .map(([key, val]) => ({
     key, valor: val,
     label: val.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+    soloSuperadmin: PERMISOS_SOLO_SUPERADMIN.has(val),
   })) });
 });
 
@@ -220,10 +234,13 @@ router.get('/logs',
   requirePermiso(PERMISOS.VER_LOGS),
   async (req, res, next) => {
     try {
-      const where = {};
+      const where = whereChoices(req.query, 'accion', 'entidad');
       if (req.query.codigoHVP) where.codigoHVP = normalizeCodigoHVP(req.query.codigoHVP);
-      if (req.query.accion) where.accion = req.query.accion;
-      if (req.query.entidad) where.entidad = req.query.entidad;
+      const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+      if (q) {
+        const like = AdminAuditLog.sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
+        where[Op.or] = ['codigoHVP', 'accion', 'entidad', 'descripcion'].map(field => ({ [field]: { [like]: `%${q}%` } }));
+      }
 
       const limit = Math.min(parseInt(req.query.limit, 10) || 100, 300);
       const logs = await AdminAuditLog.findAll({
@@ -403,8 +420,26 @@ router.put('/users/:id/permisos',
     try {
       const admin = await AdminUser.findByPk(req.params.id);
       if (!admin) return R.notFound(res, 'Administrador no encontrado');
+      const invalidos = [
+        ...invalidPermissions(req.body.permisosAgregados),
+        ...invalidPermissions(req.body.permisosRemovidos),
+      ];
+      if (invalidos.length) {
+        return R.badRequest(res, `Permisos invalidos: ${[...new Set(invalidos)].join(', ')}`);
+      }
       const permisosAgregados = cleanPermissionList(req.body.permisosAgregados);
       const permisosRemovidos = cleanPermissionList(req.body.permisosRemovidos);
+      const repetidos = permisosAgregados.filter(permiso => permisosRemovidos.includes(permiso));
+      if (repetidos.length) {
+        return R.badRequest(res, `Un permiso no puede agregarse y retirarse a la vez: ${repetidos.join(', ')}`);
+      }
+      if (admin.rol === 'superadmin' && (permisosAgregados.length || permisosRemovidos.length)) {
+        return R.badRequest(res, 'El superadmin siempre conserva acceso total y no admite overrides');
+      }
+      const restringidos = permisosAgregados.filter(permiso => PERMISOS_SOLO_SUPERADMIN.has(permiso));
+      if (admin.rol !== 'superadmin' && restringidos.length) {
+        return R.badRequest(res, `Permisos reservados al superadmin: ${restringidos.join(', ')}`);
+      }
 
       await admin.update({
         permisosAgregados,
@@ -658,8 +693,25 @@ router.patch('/categories/:id/toggle', requirePermiso(PERMISOS.GESTIONAR_CATEGOR
 // ================================================================
 // MIEMBROS
 // ================================================================
+router.get('/members',
+  requirePermiso(PERMISOS.VER_MIEMBROS),
+  async (req, res, next) => {
+    try {
+      const options = memberService.readDirectoryFilters(req.query);
+      if (!options) return R.badRequest(res, 'Filtro u orden no válido');
+      const page = await memberService.listMembers(options);
+      return R.ok(res, {
+        ...page,
+        members: page.members.map(({ id, cedula, noAfiliado, nombre, apellido, telefono }) =>
+          ({ id, cedula: format(cedula), noAfiliado, nombre, apellido, telefono })
+        ),
+      });
+    } catch (err) { next(err); }
+  }
+);
+
 router.get('/members/search',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
   try {
     const { q } = req.query;
@@ -671,7 +723,7 @@ router.get('/members/search',
 );
 
 router.get('/members/:cedula',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
   try {
     if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
@@ -694,7 +746,7 @@ router.get('/members/:cedula',
 });
 
 router.get('/members/:cedula/dossier',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
     try {
       if (!isValid(req.params.cedula)) return R.badRequest(res, 'Formato de cedula invalido');
@@ -744,7 +796,7 @@ router.get('/members/:cedula/dossier',
 );
 
 router.post('/members/:cedula/grant-access',
-  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS),
   async (req, res, next) => {
     try {
       const { cedula } = req.params;
@@ -811,39 +863,76 @@ router.post('/members/:cedula/grant-access',
 );
 
 router.get('/app-users',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (req, res, next) => {
     try {
-      const limit = Math.min(Math.max(Number.parseInt(req.query.limit || '200', 10), 1), 200);
-      const offset = Math.max(Number.parseInt(req.query.offset || '0', 10), 0);
-      const q = String(req.query.q || '').trim();
-      const normalizedQuery = strip(q);
-      const where = q ? {
-        [Op.or]: [
-          { cedula: { [Op.like]: `%${normalizedQuery}%` } },
-          { nombre: { [Op.like]: `%${q}%` } },
-          { apellido: { [Op.like]: `%${q}%` } },
-          { noAfiliado: { [Op.like]: `%${q}%` } },
-        ],
-      } : {};
-      const { rows: auths, count } = await AppAuth.findAndCountAll({
-        where,
-        order: [['cedula', 'ASC']],
-        limit,
-        offset,
-      });
+      const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 200, 1), 200);
+      const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+      const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+      const exactColumns = req.query.exactColumns === '1';
+      const ranks = readChoices(req.query.rangos);
+      const filters = {};
+      for (const key of ['nombre', 'cedula', 'afiliado', 'rango']) {
+        const value = req.query[key] ?? '';
+        if (typeof value !== 'string' || value.length > 120) return R.badRequest(res, 'Filtro no válido');
+        filters[key] = value.trim();
+      }
+      const where = {};
+      const conditions = [];
+      const roles = readChoices(req.query.rol).filter(value => value === 'member' || value === 'admin');
+      const states = readChoices(req.query.estado).filter(value => value === 'activo' || value === 'inactivo');
+      if (roles.length) where.rol = choiceCondition(roles);
+      if (states.length) where.activo = choiceCondition(states.map(value => value === 'activo'));
+      if (isValid(q)) conditions.push({ cedula: strip(q) });
+      if (filters.cedula) {
+        const digits = strip(filters.cedula);
+        if (!/^\d+$/.test(digits)) return R.ok(res, { users: [], total: 0, limit, offset });
+        conditions.push({ cedula: exactColumns || isValid(digits) ? digits : { [Op.like]: `%${digits}%` } });
+      }
+      if (conditions.length) where[Op.and] = conditions;
+      const order = [['cedula', 'ASC'], ['id', 'ASC']];
+      const general = isValid(q) ? '' : q;
+      let auths;
+      let count;
+      if (general || filters.nombre || filters.afiliado || filters.rango || ranks.length) {
+        // Match the displayed identity before pagination, including official data for old accounts.
+        const candidates = await AppAuth.findAll({ where, order, raw: true,
+          attributes: ['id', 'cedula', 'nombre', 'apellido', 'noAfiliado', 'rango'] });
+        const official = await memberService.listAccessIdentities(candidates.map(row => strip(row.cedula)));
+        const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const matches = (value, query) => normalize(value).includes(normalize(query));
+        const exact = value => String(value ?? '').trim().toLowerCase();
+        const matchesColumn = (value, filter) => !filter || (exactColumns ? exact(value) === exact(filter) : matches(value, filter));
+        const selectedRanks = new Set(ranks.map(exact));
+        const filtered = candidates.filter(row => {
+          const member = official.get(strip(row.cedula)) || {};
+          const name = `${member.nombre || row.nombre || ''} ${member.apellido || row.apellido || ''}`;
+          const reversedName = `${member.apellido || row.apellido || ''} ${member.nombre || row.nombre || ''}`;
+          const affiliation = member.noAfiliado || row.noAfiliado;
+          const rank = member.rango || row.rango;
+          return (matches(name, general) || matches(reversedName, general) || matches(affiliation, general) || matches(row.cedula, strip(general)))
+            && (matchesColumn(name, filters.nombre) || (!exactColumns && matchesColumn(reversedName, filters.nombre)))
+            && matchesColumn(affiliation, filters.afiliado) && matchesColumn(rank, filters.rango)
+            && (!ranks.length || selectedRanks.has(exact(rank)));
+        });
+        count = filtered.length;
+        const ids = filtered.slice(offset, offset + limit).map(row => row.id);
+        auths = ids.length ? await AppAuth.findAll({ where: { id: { [Op.in]: ids } }, order }) : [];
+      } else {
+        ({ rows: auths, count } = await AppAuth.findAndCountAll({ where, order, limit, offset }));
+      }
       const users = await Promise.all(auths.map(async (a) => {
         const member = await memberService.findMemberByCedula(a.cedula);
         const profile = mergedAccessProfile(a, member, {
           includePension: req.admin.tienePermiso(PERMISOS.VER_PENSION_MIEMBROS),
         });
         return {
+          ...profile,
           id: a.id,
           cedula: format(a.cedula),
           rol: a.rol,
           activo: a.activo,
           ultimoAcceso: a.ultimoAcceso,
-          ...profile,
         };
       }));
       return R.ok(res, { users, total: count, limit, offset });
@@ -852,7 +941,7 @@ router.get('/app-users',
 );
 
 router.get('/app-users-stats',
-  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
+  requireAnyPermiso(PERMISOS.VER_MIEMBROS, PERMISOS.CREAR_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS, PERMISOS.EDITAR_MIEMBROS),
   async (_req, res, next) => {
     try {
       const total = await AppAuth.count();
@@ -905,7 +994,7 @@ router.put('/app-users/:cedula',
 );
 
 router.patch('/app-users/:cedula/toggle',
-  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.CAMBIAR_ESTADO_ACCESOS_APP, PERMISOS.GESTIONAR_ACCESOS),
   async (req, res, next) => {
     try {
       const auth = await AppAuth.findOne({ where: { cedula: strip(req.params.cedula) } });
@@ -932,7 +1021,7 @@ router.patch('/app-users/:cedula/toggle',
 );
 
 router.patch('/app-users/:cedula/reset-pin',
-  requirePermiso(PERMISOS.GESTIONAR_ACCESOS),
+  requireAnyPermiso(PERMISOS.RESTABLECER_PIN_APP, PERMISOS.GESTIONAR_ACCESOS),
   async (req, res, next) => {
     try {
       const nuevoPin = String(req.body?.nuevoPin || generateTemporaryPin());
@@ -980,7 +1069,8 @@ router.patch('/app-users/:cedula/reset-pin',
 router.get('/departamentos', requirePermiso(PERMISOS.GESTIONAR_ADMINS), (_, res) => {
   const deptos = [
     'Médico y Salud', 'Legal y Asesoría',
-    'Administrativo', 'Beneficios y Pagos', 'Soporte General',
+    'Administrativo', 'Beneficios y Pagos', 'Atención al Miembro',
+    'Recepción y Servicio', 'Soporte General',
   ];
   return R.ok(res, { departamentos: deptos });
 });

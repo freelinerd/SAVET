@@ -9,6 +9,7 @@ const { protectAdmin, checkPasswordChange, requirePermiso } = require('../middle
 const { PERMISOS } = require('../utils/permisos');
 const { findMemberByCedula } = require('../services/member.service');
 const R = require('../utils/response');
+const { whereChoices } = require('../utils/queryChoices');
 const { format } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
 const { logAdminAction } = require('../utils/audit');
@@ -42,6 +43,9 @@ const emergenciasRouter = express.Router();
 // POST /api/emergencias — miembro activa el botón SOS
 emergenciasRouter.post('/', protect, sosLimiter,
   [
+    body('tipo').optional({ nullable: true })
+      .isIn(['medica', 'policial', 'vial', 'violencia', 'funeraria'])
+      .withMessage('Tipo de emergencia inválido'),
     body('latitud').optional({ nullable: true }).isFloat({ min: -90, max: 90 }),
     body('longitud').optional({ nullable: true }).isFloat({ min: -180, max: 180 }),
     body().custom((_value, { req }) => {
@@ -56,7 +60,7 @@ emergenciasRouter.post('/', protect, sosLimiter,
       const errors = validationResult(req);
       if (!errors.isEmpty()) return R.badRequest(res, 'Datos inválidos', errors.array());
 
-      const { latitud, longitud } = req.body;
+      const { tipo, latitud, longitud } = req.body;
       const hasCoordinates = latitud !== null && latitud !== undefined &&
         longitud !== null && longitud !== undefined;
       const urlMapa = hasCoordinates
@@ -65,6 +69,7 @@ emergenciasRouter.post('/', protect, sosLimiter,
 
       const alerta = await Emergencia.create({
         cedulaUsuario: req.user.cedula,
+        tipo:          tipo || null,
         latitud,
         longitud,
         urlMapa,
@@ -74,6 +79,7 @@ emergenciasRouter.post('/', protect, sosLimiter,
       // Log en consola para el equipo logístico
       console.log(`\n🚨 ALERTA SOS — ${new Date().toLocaleString('es-DO')}`);
       console.log(`   Miembro : ${req.user.cedula}`);
+      console.log(`   Tipo    : ${alerta.tipo || 'sin especificar'}`);
       console.log(`   Ubicación: ${urlMapa || 'no disponible'}\n`);
 
       // ── 🔴 WEBSOCKETS: Emitir la alerta al Panel Web en tiempo real ──
@@ -84,6 +90,7 @@ emergenciasRouter.post('/', protect, sosLimiter,
         id: alerta.id,
         nombre: nombreCompleto,
         cedula: req.user.cedula,
+        tipo: alerta.tipo,
         urlMapa: alerta.urlMapa,
         telefono: contacto.telefono,
         creadaEn: alerta.created_at,
@@ -97,6 +104,7 @@ emergenciasRouter.post('/', protect, sosLimiter,
 
       return R.created(res, {
         id:      alerta.id,
+        tipo:    alerta.tipo,
         urlMapa: alerta.urlMapa,
         estado:  alerta.estado,
       }, 'Alerta de emergencia enviada. El equipo fue notificado.');
@@ -111,8 +119,7 @@ emergenciasRouter.get('/',
   requirePermiso(PERMISOS.VER_EMERGENCIAS),
   async (req, res, next) => {
   try {
-    const { estado } = req.query;
-    const where = estado ? { estado } : {};
+    const where = whereChoices(req.query, 'estado', 'tipo');
 
     const alertas = await Emergencia.findAll({
       where,
@@ -129,6 +136,7 @@ emergenciasRouter.get('/',
         nombre:          contacto.nombre,
         telefono:        contacto.telefono,
         telefono2:       contacto.telefono2,
+        tipo:            a.tipo,
         latitud:         a.latitud,
         longitud:        a.longitud,
         urlMapa:         a.urlMapa,
@@ -258,8 +266,7 @@ telemedicinaRouter.get('/admin',
   requirePermiso(PERMISOS.VER_TELEMEDICINA),
   async (req, res, next) => {
   try {
-    const { estado } = req.query;
-    const where = estado ? { estado } : {};
+    const where = whereChoices(req.query, 'estado');
 
     const consultas = await Telemedicina.findAll({
       where,

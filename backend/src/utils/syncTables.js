@@ -11,13 +11,13 @@ const { ensureAppSchema } = require('./ensureAppSchema');
 
 // Registrar todos los modelos
 require('../models/AppAuth');
-require('../models/User');
+require('../models/user');
 require('../models/AdminUser');   // ← nuevo
 require('../models/AdminAuditLog');
 require('../models/AppServiceSubscription');
 require('../models/AppVerificationCode');
-require('../models/Category');
-require('../models/Request');
+require('../models/category');
+require('../models/request');
 require('../models/RequestHistory');
 require('../models/Emergencia');
 require('../models/Telemedicina');
@@ -28,10 +28,20 @@ async function syncTables() {
   await connectDB();
   console.log('\nVerificando tablas App_*...\n');
 
-  await sequelize.sync({ alter: false, force: false });
+  // IMPORTANTE: las columnas nuevas se agregan ANTES de sequelize.sync().
+  // sync() intenta crear los índices definidos en los modelos (por
+  // ejemplo, el índice sobre "tipo" en Emergencia) sin importar el flag
+  // alter:false — ese flag solo protege las columnas, no los índices.
+  // Si la columna todavía no existe físicamente en la tabla, ese CREATE
+  // INDEX falla y tumba el arranque. Por eso primero se garantizan las
+  // columnas con ensureAdminUserColumns/ensureAppSchema, y solo después
+  // se deja que sync() cree los índices que falten (para ese momento,
+  // la columna ya existe y el índice se crea sin problema).
   await ensureAdminUserColumns();
   const addedAppColumns = await ensureAppSchema(sequelize);
   addedAppColumns.forEach(name => console.log(`    + columna agregada: ${name}`));
+
+  await sequelize.sync({ alter: false, force: false });
 
   const IS_DEV = process.env.DEV_MODE === 'true';
   const tableQuery = IS_DEV

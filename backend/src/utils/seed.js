@@ -1,12 +1,13 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
+if (process.env.QA_MODE === 'true') throw new Error('QA alojado usa bootstrapQa; no ejecute el seed local');
 const { sequelize, connectDB } = require('../config/database');
 const { QueryTypes } = require('sequelize');
-const Category  = require('../models/Category');
+const Category  = require('../models/category');
 const AppAuth   = require('../models/AppAuth');
 const AdminUser = require('../models/AdminUser');
 require('../models/AdminAuditLog');
 require('../models/AppServiceSubscription');
-require('../models/Request');
+require('../models/request');
 require('../models/RequestHistory');
 require('../models/MedicalRecord');
 require('../models/MedicalEncounter');

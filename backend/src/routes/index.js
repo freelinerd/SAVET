@@ -5,7 +5,7 @@ const { body, validationResult } = require('express-validator');
 const authService    = require('../services/auth.service');
 const reqService     = require('../services/request.service');
 const memberService  = require('../services/member.service');
-const Category       = require('../models/Category');
+const Category       = require('../models/category');
 const AppAuth        = require('../models/AppAuth');
 const { protect, requirePinChangeComplete } = require('../middleware/auth.middleware');
 const R = require('../utils/response');
@@ -44,8 +44,8 @@ authRouter.post('/login',
 
 authRouter.get('/me', protect, async (req, res, next) => {
   try {
-    const user = await authService.getMe(req.user.cedula);
-    return R.ok(res, { user });
+    const session = await authService.renewSession(req.user.cedula);
+    return R.ok(res, session);
   } catch (err) { next(err); }
 });
 

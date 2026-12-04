@@ -17,6 +17,16 @@ const Emergencia = sequelize.define('App_Emergencias', {
     field:     'cedula_usuario',
   },
 
+  // Tipo de emergencia elegido por el usuario en la app (botón S.O.S.).
+  // Se permite null porque las alertas creadas antes de este cambio no
+  // tienen este dato — el panel admin ya maneja ese caso mostrando
+  // "Sin especificar".
+  tipo: {
+    type:     DataTypes.STRING(20),
+    allowNull: true,
+    validate: { isIn: [['medica', 'policial', 'vial', 'violencia', 'funeraria']] },
+  },
+
   // Coordenadas GPS capturadas en el momento de la alerta
   latitud:  { type: DataTypes.DECIMAL(10, 7) },
   longitud: { type: DataTypes.DECIMAL(10, 7) },
@@ -51,6 +61,7 @@ const Emergencia = sequelize.define('App_Emergencias', {
   indexes: [
     { fields: ['cedula_usuario'] },
     { fields: ['estado'] },
+    { fields: ['tipo'] },
     { fields: ['created_at'] },
   ],
 });

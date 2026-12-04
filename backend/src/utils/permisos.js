@@ -35,6 +35,9 @@ const PERMISOS = {
   VER_PENSION_MIEMBROS:  'ver_pension_miembros',
   VER_DESCUENTOS_MIEMBROS:'ver_descuentos_miembros',
   VER_DATOS_FINANCIEROS_MIEMBROS: 'ver_datos_financieros_miembros',
+  CREAR_ACCESOS_APP:     'crear_accesos_app',
+  RESTABLECER_PIN_APP:   'restablecer_pin_app',
+  CAMBIAR_ESTADO_ACCESOS_APP: 'cambiar_estado_accesos_app',
   GESTIONAR_ACCESOS:     'gestionar_accesos',
   EDITAR_MIEMBROS:       'editar_miembros',
 
@@ -51,7 +54,19 @@ const LEGACY_PERMISSION_EXPANSIONS = {
     PERMISOS.EDITAR_EXPEDIENTES_MEDICOS,
     PERMISOS.REGISTRAR_CONSULTAS_MEDICAS,
   ],
+  gestionar_accesos: [
+    PERMISOS.CREAR_ACCESOS_APP,
+    PERMISOS.RESTABLECER_PIN_APP,
+    PERMISOS.CAMBIAR_ESTADO_ACCESOS_APP,
+  ],
 };
+
+// Estos datos se mantienen exclusivamente bajo el superusuario por politica
+// institucional, aunque se intente agregarlos como override a otro perfil.
+const PERMISOS_SOLO_SUPERADMIN = new Set([
+  PERMISOS.VER_DESCUENTOS_MIEMBROS,
+  PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS,
+]);
 
 const expandLegacyPermissions = (permisos = []) =>
   permisos.flatMap(permiso => LEGACY_PERMISSION_EXPANSIONS[permiso] || permiso);
@@ -100,7 +115,9 @@ const ROLES = {
       PERMISOS.APROBAR_REGISTROS,
       PERMISOS.VER_MIEMBROS,
       PERMISOS.VER_SERVICIOS_MIEMBROS,
-      PERMISOS.GESTIONAR_ACCESOS,
+      PERMISOS.CREAR_ACCESOS_APP,
+      PERMISOS.RESTABLECER_PIN_APP,
+      PERMISOS.CAMBIAR_ESTADO_ACCESOS_APP,
     ],
     departamento: 'Administrativo',
   },
@@ -115,6 +132,24 @@ const ROLES = {
       PERMISOS.VER_PENSION_MIEMBROS,
     ],
     departamento: 'Beneficios y Pagos',
+  },
+  agente_atencion: {
+    label:       'Agente de Atención',
+    descripcion: 'Consulta miembros y crea cuentas digitales con asistencia',
+    permisos: [
+      PERMISOS.VER_MIEMBROS,
+      PERMISOS.CREAR_ACCESOS_APP,
+    ],
+    departamento: 'Atención al Miembro',
+  },
+  recepcion_servicio: {
+    label:       'Recepción y Servicio',
+    descripcion: 'Recibe al veterano, consulta su ficha y crea su cuenta digital',
+    permisos: [
+      PERMISOS.VER_MIEMBROS,
+      PERMISOS.CREAR_ACCESOS_APP,
+    ],
+    departamento: 'Recepción y Servicio',
   },
   soporte: {
     label:       'Soporte',
@@ -139,13 +174,12 @@ const ROLES = {
  * @returns {string[]} Lista de permisos efectivos
  */
 const calcularPermisos = (rol, permisosAgregados = [], permisosRemovidos = []) => {
+  if (rol === 'superadmin') return [...ROLES.superadmin.permisos];
+
   const base = ROLES[rol]?.permisos || [];
   const set  = new Set([...base, ...expandLegacyPermissions(permisosAgregados)]);
   expandLegacyPermissions(permisosRemovidos).forEach(p => set.delete(p));
-  if (rol !== 'superadmin') {
-    set.delete(PERMISOS.VER_DESCUENTOS_MIEMBROS);
-    set.delete(PERMISOS.VER_DATOS_FINANCIEROS_MIEMBROS);
-  }
+  PERMISOS_SOLO_SUPERADMIN.forEach(permiso => set.delete(permiso));
   return [...set];
 };
 
@@ -162,4 +196,10 @@ const tienePermiso = (admin, permiso) => {
   return efectivos.includes(permiso);
 };
 
-module.exports = { PERMISOS, ROLES, calcularPermisos, tienePermiso };
+module.exports = {
+  PERMISOS,
+  ROLES,
+  PERMISOS_SOLO_SUPERADMIN,
+  calcularPermisos,
+  tienePermiso,
+};

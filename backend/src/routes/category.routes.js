@@ -1,6 +1,6 @@
 // ── category.routes.js ───────────────────────────────────────────
 const express  = require('express');
-const Category = require('../models/Category');
+const Category = require('../models/category');
 const { protect, requireRole } = require('../middleware/auth.middleware');
 const { ok } = require('../utils/response');
 

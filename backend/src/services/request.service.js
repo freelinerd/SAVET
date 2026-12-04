@@ -1,7 +1,7 @@
-const { Op }         = require('sequelize');
-const Request        = require('../models/Request');
+const { whereChoices } = require('../utils/queryChoices');
+const Request        = require('../models/request');
 const RequestHistory = require('../models/RequestHistory');
-const Category       = require('../models/Category');
+const Category       = require('../models/category');
 const { findMemberByCedula } = require('./member.service');
 const { sequelize }  = require('../config/database');
 const { QueryTypes } = require('sequelize');
@@ -40,7 +40,7 @@ const createRequest = async (cedula, { categoriaId, descripcion }) => {
  * superadmin  → todas sin restricción
  *
  * @param {object} user  - { rol, cedula?, departamento? }
- * @param {object} filters - { estado, departamento, cedula }
+ * @param {object} filters - { estado, departamento, cedula }; estado y departamento aceptan listas.
  */
 const getRequests = async (user, filters = {}) => {
   const where = {};
@@ -56,10 +56,8 @@ const getRequests = async (user, filters = {}) => {
     }
 
     // Filtros adicionales desde query params
-    if (filters.estado       && filters.estado !== '')       where.estado = filters.estado;
-    if (!user.departamento && filters.departamento && filters.departamento !== '') {
-      where.departamento = filters.departamento;
-    }
+    const fields = user.departamento ? ['estado'] : ['estado', 'departamento'];
+    Object.assign(where, whereChoices(filters, ...fields));
     if (filters.cedula)       where.cedulaUsuario = filters.cedula;
   }
 

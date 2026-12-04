@@ -8,6 +8,8 @@ const ROLE_PREFIX = {
   coordinador_legal: 'LEG',
   coordinador_administrativo: 'ADM',
   coordinador_beneficios: 'BEN',
+  agente_atencion: 'AGE',
+  recepcion_servicio: 'REC',
   soporte: 'SOP',
 };
 

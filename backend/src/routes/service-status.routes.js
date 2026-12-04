@@ -11,10 +11,12 @@ router.use(requirePinChangeComplete);
 router.get('/me', async (req, res, next) => {
   try {
     const data = await serviceStatus.getMyServiceStatus(req.user.cedula, {
-      includePension: true,
-      includeFinancial: false,
-      includeDiscounts: false,
+      includePension: false,
+      includeFinancial: true,
+      includeDiscounts: true,
       includeServices: true,
+      includeLoans: true,
+      exposeDiscounts: false,
     });
     return R.ok(res, data, 'Estado de servicios consultado');
   } catch (err) {

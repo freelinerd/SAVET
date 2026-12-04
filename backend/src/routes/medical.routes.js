@@ -11,6 +11,7 @@ const { strip, format, isValid } = require('../utils/cedula');
 const { emitAreaUpdate } = require('../utils/realtime');
 const { logAdminAction } = require('../utils/audit');
 const R = require('../utils/response');
+const { readChoices } = require('../utils/queryChoices');
 
 const router = express.Router();
 
@@ -154,6 +155,52 @@ const encounterValidation = [
 ];
 
 router.use(protectAdmin, checkPasswordChange);
+
+router.get('/directory',
+  requirePermiso(PERMISOS.VER_EXPEDIENTES_MEDICOS),
+  async (req, res, next) => {
+    try {
+      const options = memberService.readDirectoryFilters(req.query, ['nombre', 'cedula', 'afiliado']);
+      const states = readChoices(req.query.expediente);
+      if (!options || states.some(value => value !== 'con' && value !== 'sin')) return R.badRequest(res, 'Filtro u orden no válido');
+      const status = states.length === 1 ? states[0] : '';
+
+      let page;
+      let recordCedulas;
+      if (status) {
+        // These connections use separate users: match only identifiers, not clinical data.
+        const [keys, records] = await Promise.all([
+          memberService.listMemberKeys(options),
+          MedicalRecord.findAll({ attributes: ['cedula'], raw: true }),
+        ]);
+        recordCedulas = new Set(records.map(record => strip(record.cedula)));
+        const matching = keys.filter(member => recordCedulas.has(strip(member.cedula)) === (status === 'con'));
+        const memberIds = matching.slice(options.offset, options.offset + options.limit).map(member => member.id);
+        const { members } = await memberService.listMembers({ memberIds, sort: options.sort, limit: options.limit });
+        page = { members, limit: options.limit, offset: options.offset, hasMore: matching.length > options.offset + options.limit };
+      } else {
+        page = await memberService.listMembers(options);
+        const cedulas = page.members.map(member => strip(member.cedula)).filter(Boolean);
+        const records = cedulas.length
+          ? await MedicalRecord.findAll({ attributes: ['cedula'], where: { cedula: { [Op.in]: cedulas } }, raw: true })
+          : [];
+        recordCedulas = new Set(records.map(record => strip(record.cedula)));
+      }
+
+      return R.ok(res, {
+        ...page,
+        members: page.members.map(member => ({
+          id: member.id,
+          cedula: format(member.cedula),
+          nombre: member.nombre,
+          apellido: member.apellido,
+          noAfiliado: member.noAfiliado,
+          tieneExpediente: recordCedulas.has(strip(member.cedula)),
+        })),
+      });
+    } catch (err) { next(err); }
+  }
+);
 
 router.get('/search',
   requirePermiso(PERMISOS.VER_EXPEDIENTES_MEDICOS),

@@ -9,7 +9,7 @@ const PIN_LOCK_MINUTES = 15;
 const generateToken = (auth) => jwt.sign(
   { id: auth.id, cedula: auth.cedula, rol: auth.rol },
   process.env.JWT_SECRET,
-  { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  { expiresIn: process.env.JWT_EXPIRES_IN || '3650d' }
 );
 
 const firstValue = (...values) =>
@@ -91,6 +91,21 @@ const getMe = async (cedulaFromToken) => {
   return buildUserProfile(auth, miembro);
 };
 
+const renewSession = async (cedulaFromToken) => {
+  const auth = await AppAuth.findOne({ where: { cedula: cedulaFromToken } });
+  if (!auth) throw { statusCode: 404, message: 'Usuario no encontrado' };
+  if (!auth.activo) throw { statusCode: 401, message: 'Cuenta desactivada. Contacte la oficina.' };
+
+  const miembro = await findMemberByCedula(cedulaFromToken);
+  auth.ultimoAcceso = new Date();
+  await auth.save();
+
+  return {
+    token: generateToken(auth),
+    user: buildUserProfile(auth, miembro),
+  };
+};
+
 const cambiarPin = async (cedulaFromToken, pinActual, nuevoPin) => {
   if (!/^\d{4}$/.test(String(nuevoPin || ''))) {
     throw { statusCode: 400, message: 'El nuevo PIN debe tener exactamente 4 numeros' };
@@ -140,4 +155,4 @@ const buildUserProfile = (auth, miembro) => ({
   debeCambiarPin:   Boolean(auth.debeCambiarPin),
 });
 
-module.exports = { login, getMe, cambiarPin };
+module.exports = { login, getMe, renewSession, cambiarPin };

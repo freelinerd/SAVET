@@ -1,0 +1,46 @@
+# Demo only. This Blueprint does not manage SAVET production.
+previews:
+  generation: off
+
+services:
+  - type: web
+    name: savet-qa
+    runtime: node
+    region: ohio
+    plan: 0.5c-512mb
+    branch: qa
+    buildCommand: npm --prefix backend ci --omit=dev
+    startCommand: npm --prefix backend start
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: QA_MODE
+        value: "true"
+      - key: DEV_MODE
+        value: "true"
+      - key: SMS_PROVIDER
+        value: disabled
+      - key: QA_DATABASE_PRIVATE
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: savet-qa-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: QA_VIEW_PASSWORD
+        sync: false
+      - key: QA_ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: savet-qa-db
+    databaseName: savet_qa
+    region: ohio
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    ipAllowList: []

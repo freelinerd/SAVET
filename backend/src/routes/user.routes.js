@@ -1,5 +1,5 @@
 const express = require('express');
-const User    = require('../models/User');
+const User    = require('../models/user');
 const { protect, requireRole } = require('../middleware/auth.middleware');
 const { ok, created, notFound, badRequest } = require('../utils/response');
 

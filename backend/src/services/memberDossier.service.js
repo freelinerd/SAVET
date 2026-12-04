@@ -1,7 +1,7 @@
 const AppAuth = require('../models/AppAuth');
-const Request = require('../models/Request');
+const Request = require('../models/request');
 const RequestHistory = require('../models/RequestHistory');
-const Category = require('../models/Category');
+const Category = require('../models/category');
 const Emergencia = require('../models/Emergencia');
 const Telemedicina = require('../models/Telemedicina');
 const RegistroSolicitud = require('../models/RegistroSolicitud');
@@ -188,6 +188,8 @@ const getMemberDossier = async (cedula, visibility = {}) => {
         includePension: canView('pension'),
         includeDiscounts: canView('descuentos'),
         includeFinancial: canView('datosFinancieros'),
+        includeLoans: canView('datosFinancieros'),
+        exposeDiscounts: canView('descuentos'),
       })
       : Promise.resolve({ servicios: [], descuentos: null, actualizadoEn: new Date().toISOString() }),
   ]);

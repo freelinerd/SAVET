@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { findMemberByCedula } = require('./member.service');
+const { getActiveLoansBySocioId } = require('./loan.service');
 const AppServiceSubscription = require('../models/AppServiceSubscription');
 const { strip, format } = require('../utils/cedula');
 const {
@@ -10,15 +11,15 @@ const {
 
 const toNumber = (value) => {
   if (value === null || value === undefined || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 };
 
 const money = (value, currency = 'DOP') => {
-  const n = toNumber(value);
-  if (n === null) return null;
+  const parsed = toNumber(value);
+  if (parsed === null) return null;
   const symbol = currency === 'DOP' ? 'RD$' : currency;
-  return `${symbol} ${n.toLocaleString('es-DO', {
+  return `${symbol} ${parsed.toLocaleString('es-DO', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -38,140 +39,216 @@ const maskAccount = (value) => {
   return `Terminada en ${raw.slice(-4)}`;
 };
 
-const cleanDetails = (details) => details.filter((d) => d.value !== null && d.value !== undefined && d.value !== '');
+const cleanDetails = (details) => details.filter(
+  detail => detail.value !== null && detail.value !== undefined && detail.value !== '',
+);
 
-const buildCooperativaService = (member, includeFinancial = true) => ({
-  id: 'cooperativa',
-  tipo: 'cooperativa',
-  nombre: 'Cooperativa',
-  estado: member?.noAfiliado ? 'activo' : 'por_confirmar',
-  estadoLabel: member?.noAfiliado ? 'Activo' : 'Por confirmar',
-  resumen: member?.noAfiliado
-    ? `Socio ${member.noAfiliado}`
-    : 'No encontramos numero de socio en el perfil.',
-  prioridad: 'normal',
-  actualizadoEn: dateOnly(member?.fechaUltimoDescuento) || dateOnly(member?.fechaIngreso),
-  balanceTitulo: null,
-  balanceLabel: null,
-  montoTitulo: includeFinancial
-    ? (member?.ahorroMensual ? 'Ahorro mensual' : 'Aporte mensual')
-    : null,
-  montoLabel: includeFinancial
-    ? (money(member?.ahorroMensual) || money(member?.aporteMensual))
-    : null,
-  detalles: cleanDetails([
-    { label: 'No. de afiliado', value: member?.noAfiliado },
-    { label: 'Fecha de ingreso', value: dateOnly(member?.fechaIngreso) },
-    ...(includeFinancial ? [
-      { label: 'Aporte mensual', value: money(member?.aporteMensual) },
-      { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
-    ] : []),
-  ]),
-  mensajeAyuda: 'Si algun dato no luce correcto, contacte a la Hermandad para validarlo.',
-});
+const memberState = (member) => {
+  const label = String(member?.socioEstadoDescripcion || '').trim();
+  const code = String(member?.socioEstadoCodigo || '').trim().toUpperCase();
+  const normalized = label.toLowerCase();
 
-const buildPensionService = (member, includeFinancial = true) => ({
+  if (member?.fechaRenuncia || /renunci|inactiv|suspend|cancel/.test(normalized)) {
+    return { estado: 'suspendido', label: label || 'Inactivo', prioridad: 'alta' };
+  }
+  if (code === 'A' || /activo|vigente/.test(normalized)) {
+    return { estado: 'activo', label: label || 'Activo', prioridad: 'normal' };
+  }
+  if (label) return { estado: 'por_confirmar', label, prioridad: 'media' };
+  if (member?.noAfiliado) return { estado: 'activo', label: 'Activo', prioridad: 'normal' };
+  return { estado: 'por_confirmar', label: 'Por confirmar', prioridad: 'media' };
+};
+
+const buildMembershipService = (member) => {
+  const state = memberState(member);
+  return {
+    id: 'membresia',
+    tipo: 'membresia',
+    nombre: 'Estado como socio',
+    estado: state.estado,
+    estadoLabel: state.label,
+    resumen: member?.noAfiliado
+      ? `Número de socio ${member.noAfiliado}`
+      : 'No encontramos un número de socio asociado.',
+    prioridad: state.prioridad,
+    actualizadoEn: dateOnly(member?.fechaUltimoDescuento) || dateOnly(member?.fechaIngreso),
+    balanceTitulo: null,
+    balanceLabel: null,
+    montoTitulo: null,
+    montoLabel: null,
+    detalles: cleanDetails([
+      { label: 'Número de socio', value: member?.noAfiliado },
+      { label: 'Fecha de ingreso', value: dateOnly(member?.fechaIngreso) },
+      { label: 'Institución', value: member?.institucion },
+      { label: 'Rango', value: member?.rango },
+    ]),
+    mensajeAyuda: 'Si este estado no luce correcto, solicite una validación a la Hermandad.',
+  };
+};
+
+const buildPensionService = (member, includeFinancial = false) => ({
   id: 'pension',
   tipo: 'pension',
-  nombre: 'Pension',
+  nombre: 'Pensión',
   estado: member?.pensionNumero || member?.codigoPension ? 'activo' : 'por_confirmar',
   estadoLabel: member?.pensionNumero || member?.codigoPension ? 'Registrada' : 'Por confirmar',
   resumen: member?.pensionNumero
-    ? `Pension ${member.pensionNumero}`
-    : 'No encontramos numero de pension en el perfil.',
+    ? `Pensión ${member.pensionNumero}`
+    : 'No encontramos el número de pensión.',
   prioridad: 'normal',
   actualizadoEn: dateOnly(member?.fechaUltimoDescuento),
   balanceTitulo: null,
   balanceLabel: null,
-  montoTitulo: includeFinancial ? 'Pension mensual' : null,
+  montoTitulo: includeFinancial ? 'Pensión mensual' : null,
   montoLabel: includeFinancial ? money(member?.sueldo) : null,
   detalles: cleanDetails([
-    { label: 'No. de pension', value: member?.pensionNumero },
-    { label: 'Codigo de pension', value: member?.codigoPension },
+    { label: 'Número de pensión', value: member?.pensionNumero },
+    { label: 'Código de pensión', value: member?.codigoPension },
     ...(includeFinancial ? [
-      { label: 'Cuenta de deposito', value: maskAccount(member?.cuentaTransferencia) },
-      { label: 'Primer descuento', value: dateOnly(member?.fechaPrimerDescuento) },
-      { label: 'Ultimo descuento', value: dateOnly(member?.fechaUltimoDescuento) },
+      { label: 'Cuenta de depósito', value: maskAccount(member?.cuentaTransferencia) },
+      { label: 'Último descuento', value: dateOnly(member?.fechaUltimoDescuento) },
     ] : []),
   ]),
-  mensajeAyuda: 'La cuenta se muestra protegida por seguridad.',
+  mensajeAyuda: 'La cuenta de depósito se muestra protegida por seguridad.',
 });
 
-const buildPayrollSummaryService = (payroll) => ({
-  id: 'nomina_descuentos',
-  tipo: 'nomina',
-  nombre: 'Descuentos de nomina',
-  estado: payroll.ambiguo ? 'por_confirmar' : 'activo',
-  estadoLabel: payroll.ambiguo ? 'Requiere validacion' : 'Consultados',
-  resumen: payroll.ambiguo
-    ? payroll.aviso
-    : `Periodo ${payroll.periodoLabel || payroll.periodo}`,
-  prioridad: payroll.ambiguo ? 'media' : 'normal',
-  actualizadoEn: null,
-  balanceTitulo: null,
-  balanceLabel: null,
-  montoTitulo: payroll.ambiguo ? null : 'Total descontado',
-  montoLabel: payroll.ambiguo ? null : payrollMoney(payroll.totalDescuentos),
-  detalles: payroll.ambiguo ? [] : cleanDetails([
-    { label: 'Periodo', value: payroll.periodoLabel || payroll.periodo },
-    { label: 'Sueldo bruto', value: payrollMoney(payroll.sueldoBruto) },
-    { label: 'Total descuentos', value: payrollMoney(payroll.totalDescuentos) },
-    { label: 'Sueldo neto', value: payrollMoney(payroll.sueldoNeto) },
-  ]),
-  mensajeAyuda: payroll.aviso,
-});
+const buildLoanServices = (loans) => {
+  if (!loans.length) {
+    return [{
+      id: 'prestamos',
+      tipo: 'prestamo',
+      nombre: 'Préstamos',
+      estado: 'no_registrado',
+      estadoLabel: 'Sin préstamos activos',
+      resumen: 'No encontramos préstamos activos asociados a su cuenta.',
+      prioridad: 'neutral',
+      actualizadoEn: null,
+      balanceTitulo: null,
+      balanceLabel: null,
+      montoTitulo: null,
+      montoLabel: null,
+      detalles: [],
+      mensajeAyuda: 'Los préstamos pagados o anulados no se muestran en esta pantalla.',
+    }];
+  }
 
-const buildPayrollSignalService = (payroll, code, config) => {
-  const detail = findByCode(payroll.detalles || [], code);
-  if (!detail) return null;
+  return loans.map((loan, index) => {
+    const balance = loan.deudaNetaActual ?? loan.balance;
+    const monthlyPayment = loan.cuotaMensual ?? loan.montoCuota;
+    const pendingPayments = loan.cuotasPendientesBoucher ?? loan.cuotasPendientes;
+    const name = loans.length === 1 ? 'Préstamo activo' : `Préstamo activo ${index + 1}`;
+
+    return {
+      id: `prestamo_${loan.prestamoId}`,
+      tipo: 'prestamo',
+      nombre: name,
+      estado: 'activo',
+      estadoLabel: loan.estadoDescripcion || 'Activo',
+      resumen: loan.numero ? `Número de préstamo ${loan.numero}` : 'Préstamo registrado.',
+      prioridad: 'normal',
+      actualizadoEn: dateOnly(loan.fechaUltimoPago) || dateOnly(loan.fechaInicio),
+      balanceTitulo: balance === null ? null : 'Balance pendiente',
+      balanceLabel: money(balance),
+      montoTitulo: monthlyPayment === null ? null : 'Cuota mensual',
+      montoLabel: money(monthlyPayment),
+      detalles: cleanDetails([
+        { label: 'Monto original', value: money(loan.monto) },
+        { label: 'Cuotas pendientes', value: pendingPayments },
+        { label: 'Total de cuotas', value: loan.cantidadCuotas },
+        { label: 'Próximo pago', value: dateOnly(loan.fechaProximaCuota) },
+        { label: 'Fecha de inicio', value: dateOnly(loan.fechaInicio) },
+      ]),
+      mensajeAyuda: balance === null
+        ? 'El préstamo está activo, pero la base no publicó un balance actualizado.'
+        : 'El balance se consulta directamente en la base oficial de la Hermandad.',
+    };
+  });
+};
+
+const buildFuneralService = (payroll) => {
+  if (payroll?.ambiguo) {
+    return {
+      id: 'plan_funerario',
+      tipo: 'plan_funerario',
+      nombre: 'Plan funerario',
+      estado: 'por_confirmar',
+      estadoLabel: 'Requiere validación',
+      resumen: payroll.aviso,
+      prioridad: 'media',
+      actualizadoEn: null,
+      balanceTitulo: null,
+      balanceLabel: null,
+      montoTitulo: null,
+      montoLabel: null,
+      detalles: [],
+      mensajeAyuda: 'La Hermandad debe validar este registro antes de confirmar el plan.',
+    };
+  }
+
+  const detail = payroll?.disponible ? findByCode(payroll.detalles || [], 'H60') : null;
+  if (!detail) {
+    return {
+      id: 'plan_funerario',
+      tipo: 'plan_funerario',
+      nombre: 'Plan funerario',
+      estado: 'no_identificado',
+      estadoLabel: 'No identificado',
+      resumen: 'No encontramos el descuento H60 en la última nómina disponible.',
+      prioridad: 'neutral',
+      actualizadoEn: null,
+      balanceTitulo: null,
+      balanceLabel: null,
+      montoTitulo: null,
+      montoLabel: null,
+      detalles: cleanDetails([
+        { label: 'Período consultado', value: payroll?.periodoLabel || payroll?.periodo },
+      ]),
+      mensajeAyuda: 'Esto no confirma que esté fuera del plan. La Hermandad puede validarlo.',
+    };
+  }
 
   return {
-    id: config.id,
-    tipo: config.tipo,
-    nombre: config.nombre,
+    id: 'plan_funerario',
+    tipo: 'plan_funerario',
+    nombre: 'Plan funerario',
     estado: 'activo',
-    estadoLabel: 'Registrado',
-    resumen: config.resumen,
+    estadoLabel: 'Activo por nómina',
+    resumen: 'Descuento H60 confirmado en la nómina oficial.',
     prioridad: 'normal',
     actualizadoEn: null,
     balanceTitulo: null,
     balanceLabel: null,
-    montoTitulo: 'Descuento mensual',
-    montoLabel: detail.montoLabel,
+    montoTitulo: 'Cuota mensual',
+    montoLabel: detail.montoLabel || payrollMoney(detail.monto),
     detalles: cleanDetails([
-      { label: 'Periodo', value: payroll.periodoLabel || payroll.periodo },
-      { label: 'Concepto oficial', value: detail.concepto },
+      { label: 'Período confirmado', value: payroll.periodoLabel || payroll.periodo },
+      { label: 'Concepto', value: detail.concepto },
     ]),
-    mensajeAyuda: config.mensajeAyuda,
+    mensajeAyuda: 'La base actual no contiene cobertura ni dependientes del plan.',
   };
 };
 
-const serviceLabel = (estado) => {
-  const labels = {
-    activo: 'Activo',
-    al_dia: 'Al dia',
-    pendiente: 'Pendiente',
-    suspendido: 'Suspendido',
-    vencido: 'Vencido',
-    por_confirmar: 'Por confirmar',
-    no_registrado: 'No registrado',
-  };
-  return labels[estado] || estado;
-};
+const serviceLabel = (estado) => ({
+  activo: 'Activo',
+  al_dia: 'Al día',
+  pendiente: 'Pendiente',
+  suspendido: 'Suspendido',
+  vencido: 'Vencido',
+  por_confirmar: 'Por confirmar',
+  no_registrado: 'No registrado',
+}[estado] || estado);
 
 const priorityFor = (estado) => {
   if (['suspendido', 'vencido'].includes(estado)) return 'alta';
   if (['pendiente', 'por_confirmar'].includes(estado)) return 'media';
-  return 'normal';
+  return estado === 'no_registrado' ? 'neutral' : 'normal';
 };
 
 const buildAdditionalService = (row) => {
-  const detalles = row.detalles || {};
-  const customDetails = Object.entries(detalles).map(([label, value]) => ({
-    label,
-    value,
-  }));
-
+  const type = String(row.tipoServicio || '').toLowerCase();
+  const isLoan = type.includes('prestamo') || type.includes('préstamo');
+  const isFuneral = type.includes('funer');
+  const customDetails = Object.entries(row.detalles || {}).map(([label, value]) => ({ label, value }));
   return {
     id: `app_${row.id}`,
     tipo: row.tipoServicio,
@@ -183,13 +260,13 @@ const buildAdditionalService = (row) => {
       : row.notas || 'Servicio registrado en su perfil.',
     prioridad: priorityFor(row.estado),
     actualizadoEn: dateOnly(row.fechaUltimoMovimiento || row.updatedAt),
-    balanceTitulo: 'Balance',
+    balanceTitulo: isLoan ? 'Balance pendiente' : 'Balance',
     balanceLabel: money(row.balance, row.moneda),
-    montoTitulo: 'Pago mensual',
+    montoTitulo: isLoan || isFuneral ? 'Cuota mensual' : 'Pago mensual',
     montoLabel: money(row.montoMensual, row.moneda),
     detalles: cleanDetails([
       { label: 'Referencia', value: row.numeroReferencia },
-      { label: 'Fecha de inscripcion', value: dateOnly(row.fechaInscripcion) },
+      { label: 'Fecha de inscripción', value: dateOnly(row.fechaInscripcion) },
       ...customDetails,
     ]),
     mensajeAyuda: row.notas || 'Para cambios o correcciones, contacte a la Hermandad.',
@@ -204,14 +281,16 @@ const getMyServiceStatus = async (cedula, options = {}) => {
     includeServices: true,
     ...options,
   };
+  visibility.includeLoans = options.includeLoans ?? visibility.includeFinancial;
+  visibility.exposeDiscounts = options.exposeDiscounts ?? visibility.includeDiscounts;
+
   const cedulaLimpia = strip(cedula);
   const member = await findMemberByCedula(cedulaLimpia);
-
   if (!member) {
     throw { statusCode: 404, message: 'No encontramos su perfil en la Hermandad.' };
   }
 
-  const [additional, payroll] = await Promise.all([
+  const [additional, payroll, loans] = await Promise.all([
     visibility.includeServices
       ? AppServiceSubscription.findAll({
         where: {
@@ -224,37 +303,42 @@ const getMyServiceStatus = async (cedula, options = {}) => {
     visibility.includeDiscounts
       ? getLatestPayrollDiscounts(member.cedulaDescuentos || cedulaLimpia)
       : Promise.resolve(null),
+    visibility.includeLoans
+      ? getActiveLoansBySocioId(member.id)
+      : Promise.resolve([]),
   ]);
 
-  const payrollCards = payroll?.disponible || payroll?.ambiguo
-    ? [
-      buildPayrollSummaryService(payroll),
-      ...(payroll?.disponible
-        ? [
-          buildPayrollSignalService(payroll, 'H56', {
-            id: 'prestamo_nomina',
-            tipo: 'prestamo',
-            nombre: 'Prestamo',
-            resumen: 'Descuento registrado en la nomina oficial.',
-            mensajeAyuda: 'Este valor representa el descuento mensual, no el balance pendiente.',
-          }),
-          buildPayrollSignalService(payroll, 'H60', {
-            id: 'plan_funerario_nomina',
-            tipo: 'plan_funerario',
-            nombre: 'Plan funerario',
-            resumen: 'Descuento registrado en la nomina oficial.',
-            mensajeAyuda: 'Para confirmar cobertura y beneficiarios, contacte a la Hermandad.',
-          }),
-        ].filter(Boolean)
-        : []),
-    ]
-    : [];
+  const isAdditionalLoan = row => /prestamo|préstamo/.test(String(row.tipoServicio || '').toLowerCase());
+  const isAdditionalFuneral = row => /funer/.test(String(row.tipoServicio || '').toLowerCase());
+  const officialFuneral = payroll?.disponible
+    ? findByCode(payroll.detalles || [], 'H60')
+    : null;
+  const hasAdditionalLoan = additional.some(isAdditionalLoan);
+  const hasAdditionalFuneral = additional.some(isAdditionalFuneral);
+  const visibleAdditional = additional.filter((row) => {
+    if (loans.length && isAdditionalLoan(row)) return false;
+    if (officialFuneral && isAdditionalFuneral(row)) return false;
+    return true;
+  }).sort((left, right) => {
+    const rank = (row) => {
+      if (isAdditionalLoan(row)) return 1;
+      if (isAdditionalFuneral(row)) return 2;
+      return 3;
+    };
+    return rank(left) - rank(right)
+      || String(left.nombreServicio || '').localeCompare(String(right.nombreServicio || ''), 'es');
+  });
 
   const servicios = [
-    ...(visibility.includeServices ? [buildCooperativaService(member, visibility.includeFinancial)] : []),
+    ...(visibility.includeServices ? [buildMembershipService(member)] : []),
+    ...(visibility.includeLoans && (loans.length || !hasAdditionalLoan)
+      ? buildLoanServices(loans)
+      : []),
+    ...(visibility.includeDiscounts && (officialFuneral || !hasAdditionalFuneral)
+      ? [buildFuneralService(payroll)]
+      : []),
     ...(visibility.includePension ? [buildPensionService(member, visibility.includeFinancial)] : []),
-    ...payrollCards,
-    ...additional.map(buildAdditionalService),
+    ...visibleAdditional.map(buildAdditionalService),
   ];
 
   return {
@@ -266,10 +350,16 @@ const getMyServiceStatus = async (cedula, options = {}) => {
     },
     actualizadoEn: new Date().toISOString(),
     periodoNomina: payroll?.periodoLabel || null,
-    descuentos: payroll,
+    descuentos: visibility.exposeDiscounts ? payroll : null,
     servicios,
-    aviso: 'Estos datos son informativos. Para una certificacion oficial contacte a la Hermandad.',
+    aviso: 'Información consultada en los registros oficiales de la Hermandad.',
   };
 };
 
-module.exports = { getMyServiceStatus };
+module.exports = {
+  buildFuneralService,
+  buildLoanServices,
+  buildMembershipService,
+  getMyServiceStatus,
+  memberState,
+};

@@ -19,8 +19,8 @@ const login = async (req, res, next) => {
 
 const getMe = async (req, res, next) => {
   try {
-    const user = await authService.getMe(req.user._id);
-    return ok(res, { user });
+    const session = await authService.renewSession(req.user.cedula);
+    return ok(res, session);
   } catch (err) {
     next(err);
   }

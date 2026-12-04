@@ -19,6 +19,15 @@ const appAuthProfileColumns = {
   bloqueado_hasta: { type: DataTypes.DATE, allowNull: true },
 };
 
+// Columnas nuevas para App_Emergencias. 'tipo' guarda el tipo de
+// emergencia elegido en el botón S.O.S. de la app (medica, policial,
+// vial, violencia, funeraria). Se permite null a propósito: las
+// alertas creadas antes de este cambio no tienen este dato, y el panel
+// admin ya maneja ese caso mostrando "Sin especificar".
+const emergenciaColumns = {
+  tipo: { type: DataTypes.STRING(20), allowNull: true },
+};
+
 async function addColumnsIfMissing(sequelize, tableName, columnDefinitions) {
   const queryInterface = sequelize.getQueryInterface();
   let table;
@@ -40,7 +49,9 @@ async function addColumnsIfMissing(sequelize, tableName, columnDefinitions) {
 }
 
 async function ensureAppSchema(sequelize) {
-  return addColumnsIfMissing(sequelize, 'App_Auth', appAuthProfileColumns);
+  const addedAuthColumns = await addColumnsIfMissing(sequelize, 'App_Auth', appAuthProfileColumns);
+  const addedEmergenciaColumns = await addColumnsIfMissing(sequelize, 'App_Emergencias', emergenciaColumns);
+  return [...addedAuthColumns, ...addedEmergenciaColumns];
 }
 
-module.exports = { ensureAppSchema, addColumnsIfMissing, appAuthProfileColumns };
+module.exports = { ensureAppSchema, addColumnsIfMissing, appAuthProfileColumns, emergenciaColumns };
