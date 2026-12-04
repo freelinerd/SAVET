@@ -15,6 +15,14 @@ function readQaConfig(env = process.env) {
   if (!database || !['postgres:', 'postgresql:'].includes(database.protocol) || database.pathname !== '/savet_qa') {
     throw new Error('QA requiere una base PostgreSQL independiente llamada savet_qa');
   }
+  const privateDatabase = env.QA_DATABASE_PRIVATE === 'true';
+  if (privateDatabase && !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname)) {
+    throw new Error('QA_DATABASE_PRIVATE solo se permite con PostgreSQL local de pruebas');
+  }
+  const sslMode = database.searchParams.get('sslmode');
+  if (!privateDatabase && sslMode && !['require', 'verify-ca', 'verify-full'].includes(sslMode)) {
+    throw new Error('La base externa de QA requiere TLS');
+  }
   const { QA_VIEW_PASSWORD: viewPassword, QA_ADMIN_PASSWORD: initialAdminPassword, JWT_SECRET: jwtSecret } = env;
   if (!viewPassword || viewPassword.length < 24 ||
       !initialAdminPassword || initialAdminPassword.length < 20 || Buffer.byteLength(initialAdminPassword) > 72 ||
@@ -22,7 +30,25 @@ function readQaConfig(env = process.env) {
       new Set([viewPassword, initialAdminPassword, jwtSecret]).size !== 3) {
     throw new Error('QA requiere secretos separados y suficientemente largos');
   }
-  return { viewPassword, initialAdminPassword, privateDatabase: env.QA_DATABASE_PRIVATE === 'true' };
+  return { viewPassword, initialAdminPassword, privateDatabase };
+}
+
+function qaPostgresOptions(env = process.env) {
+  const qa = readQaConfig(env);
+  if (!qa) return null;
+  const url = new URL(env.DATABASE_URL);
+  // Pass separate fields so URI parameters cannot override TLS or the host.
+  return {
+    dialect: 'postgres',
+    host: url.hostname.replace(/^\[|\]$/g, ''),
+    port: Number(url.port || 5432),
+    database: 'savet_qa',
+    username: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    dialectOptions: {
+      ssl: qa.privateDatabase ? false : { require: true, rejectUnauthorized: true },
+    },
+  };
 }
 
 function createQaAccess(viewPassword) {
@@ -61,4 +87,4 @@ function createQaAccess(viewPassword) {
   return { allows, middleware };
 }
 
-module.exports = { readQaConfig, createQaAccess, QA_VIEW_USER };
+module.exports = { readQaConfig, qaPostgresOptions, createQaAccess, QA_VIEW_USER };

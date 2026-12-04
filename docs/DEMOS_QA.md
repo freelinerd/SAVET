@@ -23,23 +23,34 @@ propios. Un despliegue refleja el último commit validado, no cada edición loca
 
 ## Piloto SAVET en Render
 
-El [Blueprint](../render.yaml) configura únicamente un servicio Node.js y una
-base PostgreSQL `savet_qa` sin acceso público a la base. Utiliza el panel y
-la API existentes, con una instancia para mantener el tiempo real actual.
-La rama `qa` mantiene un único enlace; no crea entornos facturables por PR.
-No se conecta a SQL Server, no envía SMS y bloquea el chat externo.
+El [Blueprint](../render.yaml) configura un único servicio Node.js en
+**Render Free**. La base de pruebas `savet_qa` se crea por separado en
+**Neon Free** y se conecta con TLS. No usamos Render Postgres Free porque
+vence después de 30 días. Tampoco se crean entornos por PR. SAVET QA usa
+datos ficticios, no se conecta a SQL Server, no envía SMS y bloquea el chat
+externo.
+
+Render Free se suspende tras 15 minutos sin tráfico y la primera visita
+puede tardar alrededor de un minuto. Estos planes tienen cuotas de uso.
+Para evitar cargos, no actives planes o extras de pago. En Render, evitar
+agregar un método de pago hace que al agotar las cuotas sin tarjeta se
+pausen servicios o compilaciones en vez de facturar excedentes.
 
 **Activación inicial**
 
-1. En la cuenta de Render, autoriza solo el repositorio `freelinerd/SAVET`.
-   En **New > Blueprint**, selecciónalo y usa la rama `qa` y `render.yaml`.
-2. Revisa el costo que indica Render para los dos recursos antes de confirmar.
-   Configura nombres nuevos: `savet-qa` y `savet-qa-db`. No selecciones recursos
-   de producción. Si el nombre del servicio no está disponible, usa uno único.
-3. Define en Render `QA_VIEW_PASSWORD` (mínimo 24 caracteres) y
+1. En [Neon](https://console.neon.tech/), crea un proyecto de pruebas en el
+   plan **Free**. En **Branches > Databases**, crea una base llamada
+   `savet_qa`. En **Connect**, selecciona esa base y copia la cadena de
+   conexión. Incluye una contraseña: pégala solo en Render, no en el chat.
+2. Abre [Preparar SAVET QA en Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Ffreelinerd%2FSAVET%2Ftree%2Fqa).
+   Conecta solo `freelinerd/SAVET` y confirma la rama `qa`. La revisión
+   debe mostrar **un Web Service Free y ninguna base de pago**. No uses
+   una vista anterior del Blueprint que muestre dos recursos.
+3. Pega la cadena de Neon en `DATABASE_URL`. Define también
+   `QA_VIEW_PASSWORD` (mínimo 24 caracteres) y
    `QA_ADMIN_PASSWORD` (mínimo 20 caracteres, máximo 72 bytes), aleatorias y
-   distintas. El Blueprint genera el secreto JWT y configura la base. No
-   publiques ninguna clave en GitHub o en los logs.
+   distintas. Render genera el secreto JWT. Confirma el despliegue
+   solamente si el servicio es Free. No publiques ninguna clave.
 4. Comprueba `/api/health` y abre `/admin/` en el enlace HTTPS de Render.
    El navegador pide el usuario de demo `savet-qa` y su clave de acceso.
    Después entra como `HVPQAADMIN` con su clave inicial y cámbiala al entrar.
@@ -60,5 +71,6 @@ al aprobarse las pruebas del nuevo commit de `qa`. Mantén `main` y
 `savet.veteranosrd.com` fuera del despliegue de demo.
 
 Referencias: [Render Blueprints](https://render.com/docs/blueprint-spec),
-[DNS personalizado](https://render.com/docs/custom-domains),
+[Render Free](https://render.com/docs/free),
+[Neon Free](https://neon.com/pricing),
 [Vercel con Git](https://vercel.com/docs/git).

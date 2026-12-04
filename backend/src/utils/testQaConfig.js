@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createQaAccess, QA_VIEW_USER, readQaConfig } = require('../config/qa');
+const { createQaAccess, qaPostgresOptions, QA_VIEW_USER, readQaConfig } = require('../config/qa');
 
 const env = {
   QA_MODE: 'true', DEV_MODE: 'true', NODE_ENV: 'production', SMS_PROVIDER: 'disabled',
@@ -23,6 +23,19 @@ test('QA refuses non-isolated database and unsafe runtime settings', () => {
     { DEV_MODE: 'false' }, { SMS_PROVIDER: 'twilio' }, { NODE_ENV: 'development' },
     { QA_VIEW_PASSWORD: 'short' }, { QA_ADMIN_PASSWORD: env.QA_VIEW_PASSWORD },
   ]) assert.throws(() => readQaConfig({ ...env, ...overrides }));
+});
+
+test('hosted QA verifies Postgres TLS and plaintext is restricted to loopback', () => {
+  const hosted = { ...env, DATABASE_URL: 'postgresql://qa:p%40ss@qa.example.invalid/savet_qa?sslmode=require&channel_binding=require' };
+  const options = qaPostgresOptions(hosted);
+  assert.equal(options.host, 'qa.example.invalid');
+  assert.equal(options.database, 'savet_qa');
+  assert.equal(options.password, 'p@ss');
+  assert.deepEqual(options.dialectOptions.ssl, { require: true, rejectUnauthorized: true });
+  assert.equal(qaPostgresOptions({ ...env, QA_DATABASE_PRIVATE: 'true' }).dialectOptions.ssl, false);
+  assert.throws(() => qaPostgresOptions({ ...hosted, QA_DATABASE_PRIVATE: 'true' }), /local/);
+  assert.throws(() => qaPostgresOptions({ ...hosted, DATABASE_URL: hosted.DATABASE_URL.replace('require', 'disable') }), /TLS/);
+  assert.equal(qaPostgresOptions({}), null);
 });
 
 test('gate accepts its own cookie alongside the HVP authorization header', () => {
